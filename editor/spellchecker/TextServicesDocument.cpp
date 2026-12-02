@@ -2510,7 +2510,7 @@ TextServicesDocument::OffsetEntryArray::Init(
         }
 
         nsString str;
-        content->AsText()->GetNodeValue(str);
+        content->AsText()->GetData(str);
 
         // Add an entry for this text node into the offset table:
 

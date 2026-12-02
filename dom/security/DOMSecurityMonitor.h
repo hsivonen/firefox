@@ -21,8 +21,8 @@ class DOMSecurityMonitor final {
    * If the auditor detects a new instance of innerHTML or similar
    * function it will CRASH using a strong assertion.
    */
-  static void AuditParsingOfHTMLXMLFragments(nsIPrincipal* aPrincipal,
-                                             const nsAString& aFragment);
+  static void AuditParsingOfHTMLXMLFragments(
+      nsIPrincipal* aPrincipal, const nsAMaybeWideString& aFragment);
 
   /* The use of javascript: URIs in system privileged contexts or
    * also about: pages is considered unsafe and discouraged.

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>setHTMLUnsafe() with runScripts from Latin1 and UTF-16 strings</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<div id="host"></div>
+<script>
+"use strict";
+
+// With runScripts, the tokenizer tracks line and column numbers, which uses
+// different tokenizer loops and SIMD functions than the inert case. The runs
+// of 40 characters are long enough to be handled by SIMD.
+const PREFIXES = [
+  "",
+  "x".repeat(40),
+  "é".repeat(40),
+  "café\n" + "é".repeat(40) + "\n  ",
+  "a\r\nb\rc\n" + "y".repeat(20),
+  "é".repeat(40) + "\0" + "é".repeat(40),
+  "<!-- " + "é".repeat(40) + "\n - -- -->\n",
+  "<p title='" + "é".repeat(40) + "\n&amp;'>\n</p>",
+  '<p title="' + "é".repeat(40) + '\n&amp;">\n</p>',
+  "<style>" + "é".repeat(40) + "\n</style>\n",
+  "<textarea>\n" + "é".repeat(40) + "\n&lt;</textarea>\n",
+  "<svg><![CDATA[" + "é".repeat(40) + "\n]] ]>]]></svg>\n",
+  "<script type='text/plain'><!--" +
+    "é".repeat(40) +
+    "\n-- -><script><\/script>--><\/script>\n",
+  "<plaintext-like>" + "é".repeat(40) + "\n</plaintext-like>",
+  "&amp;" + "é".repeat(40) + "&lt;\n" + "é".repeat(40) + "&euro;",
+];
+
+function run(markup) {
+  const host = document.getElementById("host");
+  window.ran = 0;
+  host.setHTMLUnsafe(markup, { runScripts: true });
+  const result = { ran: window.ran, html: host.innerHTML };
+  host.replaceChildren();
+  return result;
+}
+
+add_task(async function test_run_scripts() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["dom.element.set-html-unsafe.run-scripts.enabled", true]],
+  });
+  const suffix = "€";
+  for (const prefix of PREFIXES) {
+    const latin1 = prefix + "<script>window.ran++;<\/script>" + "é".repeat(40);
+    // The trailing non-Latin1 character makes the JS string two-byte.
+    const utf16 = latin1 + suffix;
+    const name = JSON.stringify(prefix);
+    const fromLatin1 = run(latin1);
+    const fromUtf16 = run(utf16);
+    is(fromLatin1.ran, 1, `Script ran once from Latin1 for ${name}`);
+    is(fromUtf16.ran, 1, `Script ran once from UTF-16 for ${name}`);
+    is(
+      fromLatin1.html + suffix,
+      fromUtf16.html,
+      `Same tree from Latin1 and UTF-16 for ${name}`
+    );
+  }
+
+  const plaintext = "<plaintext>" + "é".repeat(40) + "\n<b>" + "é".repeat(40);
+  is(
+    run(plaintext).html.replace("</plaintext>", suffix + "</plaintext>"),
+    run(plaintext + suffix).html,
+    "Same tree from Latin1 and UTF-16 for plaintext"
+  );
+});
+</script>

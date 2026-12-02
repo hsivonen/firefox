@@ -5,6 +5,7 @@
 #ifndef nsDOMString_h_
 #define nsDOMString_h_
 
+#include "nsMaybeWideString.h"
 #include "nsString.h"
 
 inline bool DOMStringIsNull(const nsAString& aString) {
@@ -12,5 +13,10 @@ inline bool DOMStringIsNull(const nsAString& aString) {
 }
 
 inline void SetDOMStringToNull(nsAString& aString) { aString.SetIsVoid(true); }
+
+template <size_t N>
+inline void SetDOMStringToNull(nsMaybeWideAutoStringN<N>& aString) {
+  aString.SetIsVoid();
+}
 
 #endif /* nsDOMString_h_ */

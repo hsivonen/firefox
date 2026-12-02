@@ -211,12 +211,12 @@ void HTMLTemplateElement::SetHTML(const nsAString& aHTML,
 }
 
 /* https://html.spec.whatwg.org/#dom-element-sethtmlunsafe */
-void HTMLTemplateElement::SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
-                                        const SetHTMLUnsafeOptions& aOptions,
-                                        nsIPrincipal* aSubjectPrincipal,
-                                        ErrorResult& aError) {
+void HTMLTemplateElement::SetHTMLUnsafe(
+    const TrustedHTMLOrMaybeLatin1String& aHTML,
+    const SetHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
+    ErrorResult& aError) {
   Maybe<nsAutoString> compliantStringHolder;
-  const nsAString* html = nsContentUtils::GetCompliantHTMLForInsertion(
+  const nsAMaybeWideString* html = nsContentUtils::GetCompliantHTMLForInsertion(
       aHTML, u"Element setHTMLUnsafe"_ns, *this, aSubjectPrincipal,
       compliantStringHolder, aError);
   if (aError.Failed()) {

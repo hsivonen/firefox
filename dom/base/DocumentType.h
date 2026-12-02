@@ -31,7 +31,7 @@ class DocumentType final : public CharacterData {
   NS_INLINE_DECL_REFCOUNTING_INHERITED(DocumentType, CharacterData)
 
   // nsINode
-  void GetNodeValueInternal(nsAString& aNodeValue) override {
+  void GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue) override {
     SetDOMStringToNull(aNodeValue);
   }
   void SetNodeValueInternal(const nsAString& aNodeValue,

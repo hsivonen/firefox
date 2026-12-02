@@ -9655,10 +9655,14 @@ already_AddRefed<nsTextNode> Document::CreateEmptyTextNode() const {
 }
 
 already_AddRefed<nsTextNode> Document::CreateTextNode(
-    const nsAString& aData) const {
+    const nsAMaybeWideString& aData) const {
   RefPtr<nsTextNode> text = new (mNodeInfoManager) nsTextNode(mNodeInfoManager);
   // Don't notify; this node is still being created.
-  text->SetText(aData, false);
+  if (aData.IsByte()) {
+    text->SetTextFromLatin1(aData.AsByte(), false);
+  } else {
+    text->SetText(aData.AsWide(), false);
+  }
   return text.forget();
 }
 
@@ -22476,7 +22480,7 @@ static already_AddRefed<Document> CreateHTMLDocument(GlobalObject& aGlobal,
 
 /* static */
 already_AddRefed<Document> Document::ParseHTMLUnsafe(
-    GlobalObject& aGlobal, const TrustedHTMLOrString& aHTML,
+    GlobalObject& aGlobal, const TrustedHTMLOrMaybeLatin1String& aHTML,
     const ParseHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
     ErrorResult& aError) {
   // Step 1. Let compliantHTML be the result of invoking the Get Trusted Type
@@ -22491,7 +22495,7 @@ already_AddRefed<Document> Document::ParseHTMLUnsafe(
   }
   constexpr nsLiteralString sink = u"Document parseHTMLUnsafe"_ns;
   Maybe<nsAutoString> compliantStringHolder;
-  const nsAString* compliantString =
+  const nsAMaybeWideString* compliantString =
       TrustedTypeUtils::GetTrustedTypesCompliantString(
           aHTML, sink, kTrustedTypesOnlySinkGroup, *global, aSubjectPrincipal,
           compliantStringHolder, aError);

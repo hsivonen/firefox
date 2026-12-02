@@ -27,7 +27,8 @@ namespace mozilla::dom {
  * A buffer of text. If mIs2b is 1 then the m2b pointer is valid
  * otherwise the m1b pointer is valid. If m1b is used then each byte
  * of data represents a single ucs2 character with the high byte being
- * zero.
+ * zero. When mInHeap is set, m1b points to the data of a null-terminated
+ * StringBuffer, which may be shared with other buffers and with JS strings.
  *
  * This class does not have a virtual destructor therefore it is not
  * meant to be subclassed.
@@ -119,9 +120,28 @@ class CharacterDataBuffer final {
    * If aForce2b is true, aBuffer will be stored as char16_t as is.  Then,
    * you can access the value faster but may waste memory if all characters
    * are less than U+0100.
+   * aSharedBuffer, if non-null, is a null-terminated StringBuffer whose data
+   * aBuffer is. It is shared instead of copying aBuffer if the contents end up
+   * stored as char16_t.
    */
   bool SetTo(const char16_t* aBuffer, uint32_t aLength, bool aUpdateBidi,
+             bool aForce2b, StringBuffer* aSharedBuffer = nullptr);
+  bool SetTo(const unsigned char* aBuffer, uint32_t aLength, bool aUpdateBidi,
              bool aForce2b);
+
+  /**
+   * Shares a null-terminated StringBuffer of aLength Latin1 code units.
+   */
+  bool SetToLatin1Buffer(StringBuffer* aBuffer, uint32_t aLength);
+
+  /**
+   * The StringBuffer of the 1-byte data, if it's in one.
+   */
+  StringBuffer* Get1bBuffer() const {
+    MOZ_ASSERT(!mState.mIs2b);
+    return mState.mInHeap ? StringBuffer::FromData(const_cast<char*>(m1b))
+                          : nullptr;
+  }
 
   bool SetTo(const nsString& aString, bool aUpdateBidi, bool aForce2b) {
     if (MOZ_UNLIKELY(aString.Length() > NS_MAX_CHARACTER_DATA_BUFFER_LENGTH)) {
@@ -150,6 +170,8 @@ class CharacterDataBuffer final {
    * are less than U+0100.
    */
   bool Append(const char16_t* aBuffer, uint32_t aLength, bool aUpdateBidi,
+              bool aForce2b);
+  bool Append(const unsigned char* aBuffer, uint32_t aLength, bool aUpdateBidi,
               bool aForce2b);
 
   // Append the contents of this data buffer to aString
@@ -571,7 +593,20 @@ class CharacterDataBuffer final {
    * Scan the contents of the buffer and turn on mState.mIsBidi if it
    * includes any Bidi characters.
    */
+  template <typename Char>
+  bool SetToImpl(const Char* aBuffer, uint32_t aLength, bool aUpdateBidi,
+                 bool aForce2b, StringBuffer* aSharedBuffer);
+
+  template <typename Char>
+  bool AppendImpl(const Char* aBuffer, uint32_t aLength, bool aUpdateBidi,
+                  bool aForce2b);
+
   void UpdateBidiFlag(const char16_t* aBuffer, uint32_t aLength);
+
+  /**
+   * Latin1 text never contains RTL characters.
+   */
+  void UpdateBidiFlag(const unsigned char* aBuffer, uint32_t aLength) {}
 
   union {
     StringBuffer* m2b;

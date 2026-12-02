@@ -191,8 +191,8 @@ enum : uint32_t {
   // 2-bit field encoding the element's custom element registry state.
   // See CustomElementRegistryState for the possible values.
   ELEMENT_CUSTOM_ELEMENT_REGISTRY_LOW_BIT = ELEMENT_FLAG_BIT(4),
-  ELEMENT_CUSTOM_ELEMENT_REGISTRY_MASK =
-      ELEMENT_FLAG_BIT(4) | ELEMENT_FLAG_BIT(5),
+  ELEMENT_CUSTOM_ELEMENT_REGISTRY_MASK = ELEMENT_FLAG_BIT(4) |
+      ELEMENT_FLAG_BIT(5),
 
   // Whether this element has an associated EditContext
   // https://w3c.github.io/edit-context
@@ -248,9 +248,10 @@ class DOMRect;
 class DOMRectList;
 class Flex;
 class Grid;
-class OwningTrustedHTMLOrNullIsEmptyString;
+class OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString;
 class TrustedHTML;
-class TrustedHTMLOrNullIsEmptyString;
+class TrustedHTMLOrMaybeLatin1NullIsEmptyString;
+class TrustedHTMLOrMaybeLatin1String;
 class TrustedHTMLOrTrustedScriptOrTrustedScriptURLOrString;
 
 // IID for the dom::Element interface
@@ -2045,7 +2046,7 @@ class Element : public FragmentOrElement {
 
   // https://html.spec.whatwg.org/#dom-parsing-and-serialization:dom-element-innerhtml
   // @param aInnerHTML will always be of type `NullIsEmptyString`.
-  void GetInnerHTML(OwningTrustedHTMLOrNullIsEmptyString& aInnerHTML,
+  void GetInnerHTML(OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML,
                     OOMReporter& aError);
 
   // https://html.spec.whatwg.org/#dom-parsing-and-serialization:dom-element-innerhtml
@@ -2053,24 +2054,25 @@ class Element : public FragmentOrElement {
   // May only run script if aInnerHTML is a string. If this behavior changes,
   // callees might need adjusting.
   MOZ_CAN_RUN_SCRIPT void SetInnerHTML(
-      const TrustedHTMLOrNullIsEmptyString& aInnerHTML,
+      const TrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML,
       nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   // Call this method only with trusted, i.e. non-attacker-controlled, strings.
-  virtual void SetInnerHTMLTrusted(const nsAString& aInnerHTML,
+  virtual void SetInnerHTMLTrusted(const nsAMaybeWideString& aInnerHTML,
                                    nsIPrincipal* aSubjectPrincipal,
                                    ErrorResult& aError);
 
   // @param aOuterHTML will always be of type `NullIsEmptyString`.
-  void GetOuterHTML(OwningTrustedHTMLOrNullIsEmptyString& aOuterHTML);
+  void GetOuterHTML(
+      OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString& aOuterHTML);
 
   MOZ_CAN_RUN_SCRIPT void SetOuterHTML(
-      const TrustedHTMLOrNullIsEmptyString& aOuterHTML,
+      const TrustedHTMLOrMaybeLatin1NullIsEmptyString& aOuterHTML,
       nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   MOZ_CAN_RUN_SCRIPT void InsertAdjacentHTML(
       const nsAString& aPosition,
-      const TrustedHTMLOrString& aTrustedHTMLOrString,
+      const TrustedHTMLOrMaybeLatin1String& aTrustedHTMLOrString,
       nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   virtual void SetHTML(const nsAString& aInnerHTML,
@@ -2083,7 +2085,7 @@ class Element : public FragmentOrElement {
                    ErrorResult& aError);
 
   MOZ_CAN_RUN_SCRIPT
-  virtual void SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
+  virtual void SetHTMLUnsafe(const TrustedHTMLOrMaybeLatin1String& aHTML,
                              const SetHTMLUnsafeOptions& aOptions,
                              nsIPrincipal* aSubjectPrincipal,
                              ErrorResult& aError);

@@ -45,10 +45,11 @@ class CSSImportRule;
 class CustomElementRegistry;
 class Element;
 class HTMLInputElement;
-class OwningTrustedHTMLOrNullIsEmptyString;
+class OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString;
 class TrustedHTMLOrString;
+class TrustedHTMLOrMaybeLatin1String;
+class TrustedHTMLOrMaybeLatin1NullIsEmptyString;
 class WritableStream;
-class TrustedHTMLOrNullIsEmptyString;
 
 #define SHADOW_ROOT_FLAG_BIT(n_) \
   NODE_FLAG_BIT(NODE_TYPE_SPECIFIC_BITS_OFFSET + (n_))
@@ -84,8 +85,8 @@ enum : uint32_t {
   // 2-bit field encoding the shadow root's custom element registry state.
   // See CustomElementRegistryState for the possible values.
   SHADOWROOT_CUSTOM_ELEMENT_REGISTRY_LOW_BIT = SHADOW_ROOT_FLAG_BIT(8),
-  SHADOWROOT_CUSTOM_ELEMENT_REGISTRY_MASK =
-      SHADOW_ROOT_FLAG_BIT(8) | SHADOW_ROOT_FLAG_BIT(9),
+  SHADOWROOT_CUSTOM_ELEMENT_REGISTRY_MASK = SHADOW_ROOT_FLAG_BIT(8) |
+      SHADOW_ROOT_FLAG_BIT(9),
 
   // https://dom.spec.whatwg.org/#shadowroot-keep-custom-element-registry-null
   // Only meaningful when the registry state is Null: distinguishes a shadow
@@ -376,7 +377,7 @@ class ShadowRoot final : public DocumentFragment, public DocumentOrShadowRoot {
                    ErrorResult& aError);
 
   MOZ_CAN_RUN_SCRIPT
-  void SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
+  void SetHTMLUnsafe(const TrustedHTMLOrMaybeLatin1String& aHTML,
                      const SetHTMLUnsafeOptions& aOptions,
                      nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
@@ -394,10 +395,11 @@ class ShadowRoot final : public DocumentFragment, public DocumentOrShadowRoot {
       const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError);
 
   // @param aInnerHTML will always be of type `NullIsEmptyString`.
-  void GetInnerHTML(OwningTrustedHTMLOrNullIsEmptyString& aInnerHTML);
+  void GetInnerHTML(
+      OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML);
 
   MOZ_CAN_RUN_SCRIPT void SetInnerHTML(
-      const TrustedHTMLOrNullIsEmptyString& aInnerHTML,
+      const TrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML,
       nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   void GetHTML(const GetHTMLOptions& aOptions, nsAString& aResult);

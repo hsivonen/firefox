@@ -460,25 +460,29 @@ void FragmentOrElement::GetTextContentInternal(nsAString& aTextContent,
   }
 }
 
-void FragmentOrElement::SetTextContentInternal(
-    const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
-    ErrorResult& aError, MutationEffectOnScript aMutationEffectOnScript) {
-  bool tryReuse = false;
-  if (!aTextContent.IsEmpty()) {
-    if (nsIContent* firstChild = GetFirstChild()) {
-      tryReuse = firstChild->NodeType() == TEXT_NODE &&
-                 !firstChild->GetNextSibling() &&
-                 firstChild->OwnedOnlyByTheDOMAndFrameTrees() &&
+bool FragmentOrElement::MayReuseTextChildForTextContent() {
+  nsIContent* firstChild = GetFirstChild();
+  return firstChild && firstChild->NodeType() == TEXT_NODE &&
+         !firstChild->GetNextSibling() &&
+         firstChild->OwnedOnlyByTheDOMAndFrameTrees() &&
 #ifdef ACCESSIBILITY
-                 !GetAccService() &&
+         !GetAccService() &&
 #endif
-                 !OwnerDoc()->MayHaveDOMMutationObservers() &&
-                 !MaybeNeedsToNotifyDevToolsOfNodeRemovalsInOwnerDoc();
-    }
-  }
+         !OwnerDoc()->MayHaveDOMMutationObservers() &&
+         !MaybeNeedsToNotifyDevToolsOfNodeRemovalsInOwnerDoc();
+}
 
-  aError = nsContentUtils::SetNodeTextContent(this, aTextContent, tryReuse,
-                                              aMutationEffectOnScript);
+void FragmentOrElement::SetTextContentInternal(
+    const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+    ErrorResult& aError, MutationEffectOnScript aMutationEffectOnScript) {
+  bool tryReuse = !aTextContent.IsEmpty() && MayReuseTextChildForTextContent();
+  if (aTextContent.IsWide()) {
+    aError = nsContentUtils::SetNodeTextContent(
+        this, aTextContent.AsWide(), tryReuse, aMutationEffectOnScript);
+  } else {
+    aError = nsContentUtils::SetNodeTextContentLatin1(
+        this, aTextContent.AsByte(), tryReuse, aMutationEffectOnScript);
+  }
 }
 
 void FragmentOrElement::DestroyContent() {
@@ -1232,11 +1236,10 @@ void FragmentOrElement::GetMarkup(bool aIncludeSelf, nsAString& aMarkup) {
   }
 }
 
-static bool ContainsMarkup(const nsAString& aStr) {
+template <typename CharT>
+static bool ContainsMarkup(const CharT* start, const CharT* end) {
   // Note: we can't use FindCharInSet because null is one of the characters we
   // want to search for.
-  const char16_t* start = aStr.BeginReading();
-  const char16_t* end = aStr.EndReading();
 
 #ifdef MOZ_MAY_HAVE_HTMLACCEL
   if (mozilla::htmlaccel::htmlaccelEnabled()) {
@@ -1245,7 +1248,7 @@ static bool ContainsMarkup(const nsAString& aStr) {
     // check that we have a full SIMD stride.
     if (end - start >= 16) {
       // Optimize the case where the input starts with a tag.
-      if (*start == u'<') {
+      if (*start == CharT('<')) {
         return true;
       }
       // Curiously, this doesn't look like much of an optimization on Zen 3,
@@ -1256,9 +1259,9 @@ static bool ContainsMarkup(const nsAString& aStr) {
 #endif
 
   while (start != end) {
-    char16_t c = *start;
-    if (c == char16_t('<') || c == char16_t('&') || c == char16_t('\r') ||
-        c == char16_t('\0')) {
+    CharT c = *start;
+    if (c == CharT('<') || c == CharT('&') || c == CharT('\r') ||
+        c == CharT('\0')) {
       return true;
     }
     ++start;
@@ -1267,8 +1270,18 @@ static bool ContainsMarkup(const nsAString& aStr) {
   return false;
 }
 
-void FragmentOrElement::SetInnerHTMLInternal(const nsAString& aInnerHTML,
-                                             ErrorResult& aError) {
+static bool ContainsMarkup(const nsAMaybeWideString& aStr) {
+  if (aStr.IsByte()) {
+    Span<const unsigned char> latin1 = AsBytes(Span<const char>(aStr.AsByte()));
+    return ContainsMarkup(latin1.Elements(),
+                          latin1.Elements() + latin1.Length());
+  }
+  return ContainsMarkup(aStr.AsWide().BeginReading(),
+                        aStr.AsWide().EndReading());
+}
+
+void FragmentOrElement::SetInnerHTMLInternal(
+    const nsAMaybeWideString& aInnerHTML, ErrorResult& aError) {
   // Keep "this" alive should be guaranteed by the caller, and also the content
   // of a template element (if this is one) should never been released by from
   // this during this call.  Therefore, using raw pointer here is safe.
@@ -1289,7 +1302,13 @@ void FragmentOrElement::SetInnerHTMLInternal(const nsAString& aInnerHTML,
   // optional <head> and <body> elements.
   if (!target->HasWeirdParserInsertionMode() && aInnerHTML.Length() < 100 &&
       !ContainsMarkup(aInnerHTML)) {
-    aError = nsContentUtils::SetNodeTextContent(target, aInnerHTML, false);
+    if (aInnerHTML.IsByte()) {
+      aError = nsContentUtils::SetNodeTextContentLatin1(
+          target, aInnerHTML.AsByte(), false);
+      return;
+    }
+    aError =
+        nsContentUtils::SetNodeTextContent(target, aInnerHTML.AsWide(), false);
     return;
   }
 

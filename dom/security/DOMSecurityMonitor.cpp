@@ -12,11 +12,12 @@
 #include "nsIPrincipal.h"
 #include "nsIURI.h"
 #include "nsJSUtils.h"
+#include "nsMaybeWideString.h"
 #include "xpcpublic.h"
 
 /* static */
 void DOMSecurityMonitor::AuditParsingOfHTMLXMLFragments(
-    nsIPrincipal* aPrincipal, const nsAString& aFragment) {
+    nsIPrincipal* aPrincipal, const nsAMaybeWideString& aFragment) {
   // if the fragment parser (e.g. innerHTML()) is not called in chrome: code
   // or any of our about: pages, then there is nothing to do here.
   if (!aPrincipal->IsSystemPrincipal() && !aPrincipal->SchemeIs("about")) {
@@ -88,6 +89,9 @@ void DOMSecurityMonitor::AuditParsingOfHTMLXMLFragments(
   nsAutoCString uriSpec;
   aPrincipal->GetAsciiSpec(uriSpec);
 
+  nsAutoCString fragment;
+  CopyLatin1OrUTF16toUTF8(aFragment, fragment);
+
   // Ideally we should not call the fragment parser (e.g. innerHTML()) in
   // chrome: code or any of our about: pages. If you hit that assertion,
   // please do *not* add your filename to the allowlist above, but rather
@@ -97,7 +101,7 @@ void DOMSecurityMonitor::AuditParsingOfHTMLXMLFragments(
           "or in about: pages, (uri: %s), (caller: %s, line: %d, col: %d), "
           "(fragment: %s)",
           uriSpec.get(), loc.FileName().get(), loc.mLine, loc.mColumn,
-          NS_ConvertUTF16toUTF8(aFragment).get());
+          fragment.get());
 
   xpc_DumpJSStack(true, true, false);
   MOZ_ASSERT(false);

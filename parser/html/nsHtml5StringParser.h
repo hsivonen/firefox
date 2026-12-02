@@ -60,7 +60,7 @@ class nsHtml5StringParser : public nsParserBase {
    * pass false when the parsed fragment will be sanitized after parsing.
    */
   nsresult ParseFragment(
-      const nsAString& aSourceBuffer, nsIContent* aTargetNode,
+      const nsAMaybeWideString& aSourceBuffer, nsIContent* aTargetNode,
       nsAtom* aContextLocalName, int32_t aContextNamespace, bool aQuirks,
       bool aPreventScriptExecution, bool aAllowDeclarativeShadowRoots,
       mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
@@ -75,7 +75,7 @@ class nsHtml5StringParser : public nsParserBase {
    * DO NOT CALL from outside nsContentUtils.cpp.
    *
    */
-  nsresult ParseDocument(const nsAString& aSourceBuffer,
+  nsresult ParseDocument(const nsAMaybeWideString& aSourceBuffer,
                          mozilla::dom::Document* aTargetDoc,
                          bool aScriptingEnabledForNoscriptParsing,
                          mozilla::dom::Sanitizer* aSanitizer,
@@ -104,10 +104,13 @@ class nsHtml5StringParser : public nsParserBase {
  private:
   virtual ~nsHtml5StringParser();
 
-  nsresult Tokenize(const nsAString& aSourceBuffer,
+  nsresult Tokenize(const nsAMaybeWideString& aSourceBuffer,
                     mozilla::dom::Document* aDocument,
                     bool aScriptingEnabledForNoscriptParsing,
                     bool aDeclarativeShadowRootsAllowed);
+
+  template <class Buffer>
+  nsresult TokenizeBuffer(Buffer& aBuffer);
 
   void TryCache();
   void ClearCaches();

@@ -16,9 +16,20 @@ MOZ_NEVER_INLINE bool ContainsMarkup(const char16_t* aPtr,
   return detail::ContainsMarkup(aPtr, aEnd);
 }
 
+MOZ_NEVER_INLINE bool ContainsMarkup(const unsigned char* aPtr,
+                                     const unsigned char* aEnd) {
+  return detail::ContainsMarkup(aPtr, aEnd);
+}
+
 MOZ_NEVER_INLINE const char16_t* CollectLessThanAndAmpersand(
     const char16_t* aStart, const char16_t* aPtr, const char16_t* aEnd,
     uint32_t*& aOut, const uint32_t* aOutEnd) {
+  return detail::CollectLessThanAndAmpersand(aStart, aPtr, aEnd, aOut, aOutEnd);
+}
+
+MOZ_NEVER_INLINE const unsigned char* CollectLessThanAndAmpersand(
+    const unsigned char* aStart, const unsigned char* aPtr,
+    const unsigned char* aEnd, uint32_t*& aOut, const uint32_t* aOutEnd) {
   return detail::CollectLessThanAndAmpersand(aStart, aPtr, aEnd, aOut, aOutEnd);
 }
 
@@ -30,6 +41,21 @@ MOZ_NEVER_INLINE size_t SkipAttributeValueDoubleQuoted(const char16_t* aPtr,
 MOZ_NEVER_INLINE size_t SkipAttributeValueSingleQuoted(const char16_t* aPtr,
                                                        const char16_t* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_APOS_AMP_CR);
+}
+
+MOZ_NEVER_INLINE size_t SkipAttributeValueDoubleQuoted(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_QUOT_AMP_CR);
+}
+
+MOZ_NEVER_INLINE size_t SkipAttributeValueSingleQuoted(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_APOS_AMP_CR);
+}
+
+MOZ_NEVER_INLINE void WidenLatin1(const unsigned char* aSrc, size_t aLength,
+                                  char16_t* aDst) {
+  detail::WidenLatin1(aSrc, aLength, aDst);
 }
 
 // HTML Serializer functions
@@ -98,11 +124,21 @@ MOZ_NEVER_INLINE uint32_t CountEscapedInAttributeValue(const char16_t* aPtr,
 // with the carriage return, so they need to be special-cased and can't
 // be covered byt the lookup table that's used for other characters
 // of interest, since the lookup table already needs to contain CR.
+//
+// The Latin1 cases only exist for "Fastest" and "LineCol", since only input
+// from JS strings can be Latin1 and View Source input doesn't come from JS
+// strings. In the Latin1 case, there are no surrogates, so aAllowSurrogates
+// doesn't matter.
 
 /// The innerHTML / DOMParser case for the data state in the HTML parser
 MOZ_NEVER_INLINE int32_t AccelerateDataFastest(const char16_t* aPtr,
                                                const char16_t* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_AMP_CR, true);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateDataFastest(const unsigned char* aPtr,
+                                               const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_AMP_CR);
 }
 
 /// View Source case for the data state in the HTML parser
@@ -119,6 +155,12 @@ MOZ_NEVER_INLINE int32_t AccelerateDataLineCol(const char16_t* aPtr,
                                     false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateDataLineCol(const unsigned char* aPtr,
+                                               const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_AMP_CR_LF,
+                                    false);
+}
+
 /// The innerHTML / DOMParser case for the data state in the HTML parser when
 /// the tree builder accepts the characters directly into its buffer
 MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughFastest(const char16_t* aPtr,
@@ -126,6 +168,16 @@ MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughFastest(const char16_t* aPtr,
                                                            char16_t* aOut) {
   return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR,
                                     true);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd, unsigned char* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR);
 }
 
 /// Normal network case for the data state in the HTML parser when the tree
@@ -137,10 +189,27 @@ MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughLineCol(const char16_t* aPtr,
                                     false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR_LF,
+                                    false);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateDataWriteThroughLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd, unsigned char* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_AMP_CR_LF,
+                                    false);
+}
+
 /// The innerHTML / DOMParser case for the RAWTEXT state in the HTML parser
 MOZ_NEVER_INLINE int32_t AccelerateRawtextFastest(const char16_t* aPtr,
                                                   const char16_t* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR, true);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateRawtextFastest(const unsigned char* aPtr,
+                                                  const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR);
 }
 
 /// View Source case for the RAWTEXT state in the HTML parser
@@ -155,11 +224,22 @@ MOZ_NEVER_INLINE int32_t AccelerateRawtextLineCol(const char16_t* aPtr,
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR_LF, false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateRawtextLineCol(const unsigned char* aPtr,
+                                                  const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR_LF, false);
+}
+
 /// The innerHTML / DOMParser case for the script data escaped state in the
 /// HTML parser. Shares the characters of interest with the comment state but
 /// does not accumulate into strBuf.
 MOZ_NEVER_INLINE int32_t
 AccelerateScriptDataEscapedFastest(const char16_t* aPtr, const char16_t* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR, true,
+                                    false);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateScriptDataEscapedFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR, true,
                                     false);
 }
@@ -178,9 +258,22 @@ AccelerateScriptDataEscapedLineCol(const char16_t* aPtr, const char16_t* aEnd) {
                                     false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateScriptDataEscapedLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_LT_CR_LF, false,
+                                    false);
+}
+
 /// The innerHTML / DOMParser case for the comment state in the HTML parser
 MOZ_NEVER_INLINE int32_t AccelerateCommentFastest(const char16_t* aPtr,
                                                   const char16_t* aEnd,
+                                                  char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_CR, true,
+                                    false);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateCommentFastest(const unsigned char* aPtr,
+                                                  const unsigned char* aEnd,
                                                   char16_t* aOut) {
   return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_CR, true,
                                     false);
@@ -202,12 +295,24 @@ MOZ_NEVER_INLINE int32_t AccelerateCommentLineCol(const char16_t* aPtr,
                                     false, false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateCommentLineCol(const unsigned char* aPtr,
+                                                  const unsigned char* aEnd,
+                                                  char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_LT_CR_LF,
+                                    false, false);
+}
+
 /// The innerHTML / DOMParser case for the attribute value single-quoted state
 /// in the HTML parser
 MOZ_NEVER_INLINE int32_t AccelerateAttributeValueSingleQuotedFastest(
     const char16_t* aPtr, const char16_t* aEnd, char16_t* aOut) {
   return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_APOS_AMP_CR,
                                     true);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateAttributeValueSingleQuotedFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_APOS_AMP_CR);
 }
 
 /// View Source case for the attribute value single-quoted state in the HTML
@@ -226,12 +331,23 @@ MOZ_NEVER_INLINE int32_t AccelerateAttributeValueSingleQuotedLineCol(
                                     detail::ZERO_APOS_AMP_CR_LF, false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateAttributeValueSingleQuotedLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut,
+                                    detail::ZERO_APOS_AMP_CR_LF, false);
+}
+
 /// The innerHTML / DOMParser case for the attribute value double-quoted state
 /// in the HTML parser
 MOZ_NEVER_INLINE int32_t AccelerateAttributeValueDoubleQuotedFastest(
     const char16_t* aPtr, const char16_t* aEnd, char16_t* aOut) {
   return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_QUOT_AMP_CR,
                                     true);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateAttributeValueDoubleQuotedFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut, detail::ZERO_QUOT_AMP_CR);
 }
 
 /// View Source case for the attribute value double-quoted state in the HTML
@@ -250,10 +366,22 @@ MOZ_NEVER_INLINE int32_t AccelerateAttributeValueDoubleQuotedLineCol(
                                     detail::ZERO_QUOT_AMP_CR_LF, false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateAttributeValueDoubleQuotedLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd, char16_t* aOut) {
+  return detail::AccelerateTextNode(aPtr, aEnd, aOut,
+                                    detail::ZERO_QUOT_AMP_CR_LF, false);
+}
+
 /// The innerHTML / DOMParser case for the CDATA section state in the HTML
 /// parser
 MOZ_NEVER_INLINE int32_t AccelerateCdataSectionFastest(const char16_t* aPtr,
                                                        const char16_t* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR, true, true,
+                                    false);
+}
+
+MOZ_NEVER_INLINE int32_t AccelerateCdataSectionFastest(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR, true, true,
                                     false);
 }
@@ -272,10 +400,21 @@ MOZ_NEVER_INLINE int32_t AccelerateCdataSectionLineCol(const char16_t* aPtr,
                                     false);
 }
 
+MOZ_NEVER_INLINE int32_t AccelerateCdataSectionLineCol(
+    const unsigned char* aPtr, const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR_LF, false, true,
+                                    false);
+}
+
 /// The innerHTML / DOMParser case for the plaintext state in the HTML parser
 MOZ_NEVER_INLINE int32_t AcceleratePlaintextFastest(const char16_t* aPtr,
                                                     const char16_t* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR, true);
+}
+
+MOZ_NEVER_INLINE int32_t AcceleratePlaintextFastest(const unsigned char* aPtr,
+                                                    const unsigned char* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR);
 }
 
 /// View Source case for the plaintext state in the HTML parser
@@ -287,6 +426,11 @@ MOZ_NEVER_INLINE int32_t AcceleratePlaintextViewSource(const char16_t* aPtr,
 /// Normal network case for the plaintext state in the HTML parser
 MOZ_NEVER_INLINE int32_t AcceleratePlaintextLineCol(const char16_t* aPtr,
                                                     const char16_t* aEnd) {
+  return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR_LF, false);
+}
+
+MOZ_NEVER_INLINE int32_t AcceleratePlaintextLineCol(const unsigned char* aPtr,
+                                                    const unsigned char* aEnd) {
   return detail::AccelerateTextNode(aPtr, aEnd, detail::ZERO_CR_LF, false);
 }
 

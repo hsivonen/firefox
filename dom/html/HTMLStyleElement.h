@@ -30,13 +30,13 @@ class HTMLStyleElement final : public nsGenericHTMLElement,
   void GetInnerHTML(nsAString& aInnerHTML, OOMReporter& aError) override;
   using nsGenericHTMLElement::SetInnerHTML;
 
-  void SetInnerHTMLTrusted(const nsAString& aInnerHTML,
+  void SetInnerHTMLTrusted(const nsAMaybeWideString& aInnerHTML,
                            nsIPrincipal* aSubjectPrincipal,
                            mozilla::ErrorResult& aError) override;
 
  public:
   virtual void SetTextContentInternal(
-      const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+      const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
       mozilla::ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript =
           MutationEffectOnScript::DropTrustWorthiness) override;

@@ -3045,4 +3045,58 @@ TEST_F(Strings, MaybeWideStringAbstract) {
   EXPECT_TRUE(isWide(dependentWide));
 }
 
+TEST_F(Strings, MaybeWideStringCopyUTF16toLatin1OrUTF16) {
+  nsMaybeWideAutoString latin1(nsMaybeWideAutoString::Mode::WideMode);
+  CopyUTF16toLatin1OrUTF16(u"caf\u00E9 \u00FF"_ns, latin1);
+  EXPECT_TRUE(latin1.IsByte());
+  EXPECT_TRUE(latin1.AsByte().Equals("caf\xE9 \xFF"_ns));
+
+  nsMaybeWideAutoString nonLatin1;
+  CopyUTF16toLatin1OrUTF16(u"caf\u00E9 \u0100"_ns, nonLatin1);
+  EXPECT_TRUE(nonLatin1.IsWide());
+  EXPECT_TRUE(nonLatin1.AsWide().Equals(u"caf\u00E9 \u0100"_ns));
+
+  nsAutoString longSource;
+  for (uint32_t i = 0; i < 1000; i++) {
+    longSource.Append(char16_t(i & 0xFF));
+  }
+  nsMaybeWideAutoString longLatin1;
+  CopyUTF16toLatin1OrUTF16(longSource, longLatin1);
+  EXPECT_TRUE(longLatin1.IsByte());
+  ASSERT_EQ(longLatin1.Length(), 1000u);
+  for (uint32_t i = 0; i < 1000; i++) {
+    EXPECT_EQ(uint8_t(longLatin1.AsByte()[i]), uint8_t(i & 0xFF));
+  }
+
+  nsMaybeWideAutoString empty(nsMaybeWideAutoString::Mode::WideMode);
+  empty.AsWide().Assign(u"\u0100"_ns);
+  CopyUTF16toLatin1OrUTF16(u""_ns, empty);
+  EXPECT_TRUE(empty.IsByte());
+  EXPECT_TRUE(empty.IsEmpty());
+}
+
+TEST_F(Strings, MaybeWideStringCopyLatin1OrUTF16toUTF8) {
+  nsAutoCString dest;
+
+  nsMaybeWideAutoString byte;
+  byte.AsByte().Assign("caf\xE9"_ns);
+  CopyLatin1OrUTF16toUTF8(byte, dest);
+  EXPECT_TRUE(dest.Equals("caf\xC3\xA9"_ns));
+
+  nsMaybeWideAutoString wide(nsMaybeWideAutoString::Mode::WideMode);
+  wide.AsWide().Assign(u"caf\u00E9 \u20AC"_ns);
+  EXPECT_TRUE(CopyLatin1OrUTF16toUTF8(wide, dest, mozilla::fallible));
+  EXPECT_TRUE(dest.Equals("caf\xC3\xA9 \xE2\x82\xAC"_ns));
+
+  nsMaybeWideAutoString empty;
+  CopyLatin1OrUTF16toUTF8(empty, dest);
+  EXPECT_TRUE(dest.IsEmpty());
+  EXPECT_FALSE(dest.IsVoid());
+
+  nsMaybeWideAutoString voided;
+  voided.SetIsVoid();
+  CopyLatin1OrUTF16toUTF8(voided, dest);
+  EXPECT_TRUE(dest.IsVoid());
+}
+
 }  // namespace TestStrings

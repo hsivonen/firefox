@@ -7103,7 +7103,7 @@ bool nsContentUtils::IsValidNodeName(nsAtom* aLocalName, nsAtom* aPrefix,
 }
 
 already_AddRefed<DocumentFragment> nsContentUtils::CreateContextualFragment(
-    nsINode* aContextNode, const nsAString& aFragment,
+    nsINode* aContextNode, const nsAMaybeWideString& aFragment,
     bool aPreventScriptExecution,
     Maybe<RefPtr<CustomElementRegistry>> aCustomElementRegistry,
     ErrorResult& aRv) {
@@ -7217,9 +7217,17 @@ already_AddRefed<DocumentFragment> nsContentUtils::CreateContextualFragment(
   }
 
   RefPtr<DocumentFragment> frag;
-  aRv = ParseFragmentXML(aFragment, document, tagStack, aPreventScriptExecution,
-                         kParseFragmentPrivilegedDefaultSanitization,
-                         getter_AddRefs(frag));
+  if (aFragment.IsWide()) {
+    aRv = ParseFragmentXML(
+        aFragment.AsWide(), document, tagStack, aPreventScriptExecution,
+        kParseFragmentPrivilegedDefaultSanitization, getter_AddRefs(frag));
+  } else {
+    nsAutoString fragment;
+    CopyLatin1OrUTF16toUTF16(aFragment, fragment);
+    aRv = ParseFragmentXML(
+        fragment, document, tagStack, aPreventScriptExecution,
+        kParseFragmentPrivilegedDefaultSanitization, getter_AddRefs(frag));
+  }
   return frag.forget();
 }
 
@@ -7280,7 +7288,8 @@ static bool CheckHTMLInsertionTarget(FragmentOrElement* aTarget,
 // aTarget's document instead of an inert one, unless privileged default
 // sanitization applies.
 static void SetAndFilterHTML(
-    FragmentOrElement* aTarget, Element* aContext, const nsAString& aHTML,
+    FragmentOrElement* aTarget, Element* aContext,
+    const nsAMaybeWideString& aHTML,
     const OwningSanitizerOrSanitizerConfigOrSanitizerPresets* aSanitizerOptions,
     nsContentUtils::SanitizerMode aSanitizerMode, ScriptingMode aScriptingMode,
     ErrorResult& aError,
@@ -7468,15 +7477,25 @@ const nsAString* nsContentUtils::GetCompliantHTMLForInsertion(
       aResultHolder, aError);
 }
 
+/* static */
+const nsAMaybeWideString* nsContentUtils::GetCompliantHTMLForInsertion(
+    const TrustedHTMLOrMaybeLatin1String& aSource, const nsAString& aSink,
+    const nsINode& aNode, nsIPrincipal* aSubjectPrincipal,
+    Maybe<nsAutoString>& aResultHolder, ErrorResult& aError) {
+  // Bug 2072122: Trusted Types readiness experiment only, to be removed.
+  aNode.OwnerDoc()->RecordTrustedTypesHTMLSink(aSource.IsTrustedHTML());
+  return TrustedTypeUtils::GetTrustedTypesCompliantString(
+      aSource, aSink, kTrustedTypesOnlySinkGroup, aNode, aSubjectPrincipal,
+      aResultHolder, aError);
+}
+
 /* https://html.spec.whatwg.org/#dom-shadowroot-sethtmlunsafe */
 /* https://html.spec.whatwg.org/#dom-element-sethtmlunsafe */
 /* static */
-void nsContentUtils::SetHTMLUnsafe(FragmentOrElement* aTarget,
-                                   Element* aContext, const nsAString& aHTML,
-                                   const SetHTMLUnsafeOptions& aOptions,
-                                   ErrorResult& aError,
-                                   HTMLInsertMode aInsertMode,
-                                   nsINode* aReferenceChild) {
+void nsContentUtils::SetHTMLUnsafe(
+    FragmentOrElement* aTarget, Element* aContext,
+    const nsAMaybeWideString& aHTML, const SetHTMLUnsafeOptions& aOptions,
+    ErrorResult& aError, HTMLInsertMode aInsertMode, nsINode* aReferenceChild) {
   if (!CheckHTMLInsertionTarget(aTarget, aInsertMode, aError)) {
     return;
   }
@@ -7685,7 +7704,7 @@ uint32_t ComputeSanitizationFlags(nsIPrincipal* aPrincipal, int32_t aFlags) {
 /* https://html.spec.whatwg.org/#html-fragment-parsing-algorithm */
 /* static */
 nsresult nsContentUtils::ParseFragmentHTML(
-    const nsAString& aSourceBuffer, nsIContent* aTargetNode,
+    const nsAMaybeWideString& aSourceBuffer, nsIContent* aTargetNode,
     nsAtom* aContextLocalName, int32_t aContextNamespace,
     FragmentParseFlags aParseFlags, int32_t aFlags,
     mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
@@ -7768,7 +7787,7 @@ nsresult nsContentUtils::ParseFragmentHTML(
 
 /* static */
 nsresult nsContentUtils::ParseDocumentHTML(
-    const nsAString& aSourceBuffer, Document* aTargetDocument,
+    const nsAMaybeWideString& aSourceBuffer, Document* aTargetDocument,
     bool aScriptingEnabledForNoscriptParsing, Sanitizer* aSanitizer,
     SanitizerMode aSanitizerMode) {
   MOZ_ASSERT(!aSanitizer ||
@@ -7941,8 +7960,9 @@ already_AddRefed<Document> nsContentUtils::CreateInertHTMLDocument(
 }
 
 /* static */
-nsresult nsContentUtils::SetNodeTextContent(
-    nsIContent* aContent, const nsAString& aValue, bool aTryReuse,
+template <typename CharT>
+MOZ_CAN_RUN_SCRIPT_BOUNDARY static nsresult SetNodeTextContentImpl(
+    nsIContent* aContent, const nsTSubstring<CharT>& aValue, bool aTryReuse,
     MutationEffectOnScript aMutationEffectOnScript) {
   // Optimize the common case of there being no observers
   if (MOZ_UNLIKELY(
@@ -7983,8 +8003,13 @@ nsresult nsContentUtils::SetNodeTextContent(
     if (aContent->HasChildren()) {
       nsIContent* child = aContent->GetFirstChild();
       ErrorResult rv;
-      child->AsText()->SetNodeValueInternal(aValue, rv,
-                                            aMutationEffectOnScript);
+      if constexpr (std::is_same_v<CharT, char>) {
+        rv = child->AsText()->SetTextFromLatin1(aValue, true,
+                                                aMutationEffectOnScript);
+      } else {
+        child->AsText()->SetNodeValueInternal(aValue, rv,
+                                              aMutationEffectOnScript);
+      }
       NS_ENSURE_TRUE(!rv.Failed(), rv.StealNSResult());
 
       // All the following nodes, if they exist, must be deleted.
@@ -8013,12 +8038,30 @@ nsresult nsContentUtils::SetNodeTextContent(
   RefPtr<nsTextNode> textContent = new (aContent->NodeInfo()->NodeInfoManager())
       nsTextNode(aContent->NodeInfo()->NodeInfoManager());
 
-  textContent->SetText(aValue, true);
+  if constexpr (std::is_same_v<CharT, char>) {
+    textContent->SetTextFromLatin1(aValue, true);
+  } else {
+    textContent->SetText(aValue, true);
+  }
 
   ErrorResult rv;
   aContent->AppendChildTo(textContent, true, rv, aMutationEffectOnScript);
   mb.NodesAdded();
   return rv.StealNSResult();
+}
+
+nsresult nsContentUtils::SetNodeTextContent(
+    nsIContent* aContent, const nsAString& aValue, bool aTryReuse,
+    MutationEffectOnScript aMutationEffectOnScript) {
+  return SetNodeTextContentImpl(aContent, aValue, aTryReuse,
+                                aMutationEffectOnScript);
+}
+
+nsresult nsContentUtils::SetNodeTextContentLatin1(
+    nsIContent* aContent, const nsACString& aValue, bool aTryReuse,
+    MutationEffectOnScript aMutationEffectOnScript) {
+  return SetNodeTextContentImpl(aContent, aValue, aTryReuse,
+                                aMutationEffectOnScript);
 }
 
 template <typename CharT>

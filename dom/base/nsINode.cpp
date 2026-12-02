@@ -77,6 +77,7 @@
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/dom/Selection.h"
 #include "mozilla/dom/ShadowRoot.h"
+#include "mozilla/dom/Text.h"
 #include "nsAtom.h"
 #include "nsAttrValueOrString.h"
 #include "nsCCUncollectableMarker.h"
@@ -1254,6 +1255,48 @@ void nsINode::GetTextContentInternal(nsAString& aTextContent,
   SetDOMStringToNull(aTextContent);
 }
 
+void nsINode::GetTextContent(nsMaybeWideAutoString& aTextContent,
+                             OOMReporter& aError) {
+  if (const CharacterData* data = CharacterData::FromNode(this)) {
+    data->GetData(aTextContent);
+    return;
+  }
+  if (IsElement() || IsDocumentFragment()) {
+    nsIContent* child = GetFirstChild();
+    if (child && child->IsText() && !child->GetNextSibling()) {
+      child->AsText()->GetData(aTextContent);
+      return;
+    }
+  }
+  nsAutoString textContent;
+  GetTextContentInternal(textContent, aError);
+  if (DOMStringIsNull(textContent)) {
+    SetDOMStringToNull(aTextContent);
+  } else {
+    CopyUTF16toLatin1OrUTF16(textContent, aTextContent);
+  }
+}
+
+void nsINode::SetNodeValue(const nsAMaybeWideString& aNodeValue,
+                           ErrorResult& aError) {
+  if (aNodeValue.IsWide()) {
+    SetNodeValue(aNodeValue.AsWide(), aError);
+    return;
+  }
+  if (CharacterData* data = CharacterData::FromNode(this)) {
+    data->SetDataInternal(aNodeValue,
+                          MutationEffectOnScript::DropTrustWorthiness, aError);
+    return;
+  }
+  if (!IsAttr()) {
+    // Only Attr and CharacterData have a nodeValue that can be set.
+    return;
+  }
+  nsAutoString nodeValue;
+  CopyLatin1OrUTF16toUTF16(aNodeValue, nodeValue);
+  SetNodeValue(nodeValue, aError);
+}
+
 DocumentOrShadowRoot* nsINode::GetContainingDocumentOrShadowRoot() const {
   if (IsInUncomposedDoc()) {
     return OwnerDoc();
@@ -1494,7 +1537,7 @@ SVGUseElement* nsINode::DoGetContainingSVGUseShadowHost() const {
   return SVGUseElement::FromNodeOrNull(GetContainingShadowHost());
 }
 
-void nsINode::GetNodeValueInternal(nsAString& aNodeValue) {
+void nsINode::GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue) {
   SetDOMStringToNull(aNodeValue);
 }
 
@@ -1895,8 +1938,8 @@ bool nsINode::IsEqualNode(nsINode* aOther) {
         NS_ASSERTION(node1 == this && node2 == aOther,
                      "Did we come upon an attribute node while walking a "
                      "subtree?");
-        node1->GetNodeValue(string1);
-        node2->GetNodeValue(string2);
+        static_cast<Attr*>(node1)->GetValue(string1);
+        static_cast<Attr*>(node2)->GetValue(string2);
 
         // Returning here as to not bother walking subtree. And there is no
         // risk that we're half way through walking some other subtree since

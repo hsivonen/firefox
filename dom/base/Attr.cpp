@@ -182,7 +182,11 @@ void Attr::SetNodeValue(const nsAString& aNodeValue, ErrorResult& aError) {
   SetValue(aNodeValue, nullptr, aError);
 }
 
-void Attr::GetNodeValueInternal(nsAString& aNodeValue) { GetValue(aNodeValue); }
+void Attr::GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue) {
+  nsAutoString value;
+  GetValue(value);
+  CopyUTF16toLatin1OrUTF16(value, aNodeValue);
+}
 
 void Attr::SetNodeValueInternal(const nsAString& aNodeValue,
                                 ErrorResult& aError, MutationEffectOnScript) {
@@ -207,10 +211,16 @@ nsIURI* Attr::GetBaseURI(bool aTryUseXHRDocBaseURI) const {
                 : OwnerDoc()->GetBaseURI(aTryUseXHRDocBaseURI);
 }
 
-void Attr::SetTextContent(const nsAString& aTextContent,
+void Attr::SetTextContent(const nsAMaybeWideString& aTextContent,
                           nsIPrincipal* aSubjectPrincipal,
                           ErrorResult& aError) {
-  SetValue(aTextContent, aSubjectPrincipal, aError);
+  if (aTextContent.IsWide()) {
+    SetValue(aTextContent.AsWide(), aSubjectPrincipal, aError);
+    return;
+  }
+  nsAutoString textContent;
+  CopyLatin1OrUTF16toUTF16(aTextContent, textContent);
+  SetValue(textContent, aSubjectPrincipal, aError);
 }
 
 void Attr::GetTextContentInternal(nsAString& aTextContent,
@@ -218,10 +228,16 @@ void Attr::GetTextContentInternal(nsAString& aTextContent,
   GetValue(aTextContent);
 }
 
-void Attr::SetTextContentInternal(const nsAString& aTextContent,
+void Attr::SetTextContentInternal(const nsAMaybeWideString& aTextContent,
                                   nsIPrincipal* aSubjectPrincipal,
                                   ErrorResult& aError, MutationEffectOnScript) {
-  SetValueInternal(aTextContent, aError);
+  if (aTextContent.IsWide()) {
+    SetValueInternal(aTextContent.AsWide(), aError);
+    return;
+  }
+  nsAutoString textContent;
+  CopyLatin1OrUTF16toUTF16(aTextContent, textContent);
+  SetValueInternal(textContent, aError);
 }
 
 void Attr::GetEventTargetParent(EventChainPreVisitor& aVisitor) {

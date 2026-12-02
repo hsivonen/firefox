@@ -42,18 +42,18 @@ class Attr final : public nsINode {
   NS_IMPL_FROMNODE_HELPER(Attr, IsAttr())
 
   // nsINode interface
-  MOZ_CAN_RUN_SCRIPT void SetTextContent(const nsAString& aTextContent,
+  MOZ_CAN_RUN_SCRIPT void SetTextContent(const nsAMaybeWideString& aTextContent,
                                          nsIPrincipal* aSubjectPrincipal,
                                          mozilla::ErrorResult& aError) override;
   virtual void GetTextContentInternal(nsAString& aTextContent,
                                       OOMReporter& aError) override;
-  virtual void SetTextContentInternal(const nsAString& aTextContent,
+  virtual void SetTextContentInternal(const nsAMaybeWideString& aTextContent,
                                       nsIPrincipal* aSubjectPrincipal,
                                       ErrorResult& aError,
                                       MutationEffectOnScript) override;
   MOZ_CAN_RUN_SCRIPT void SetNodeValue(const nsAString& aNodeValue,
                                        mozilla::ErrorResult& aError) override;
-  virtual void GetNodeValueInternal(nsAString& aNodeValue) override;
+  virtual void GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue) override;
   virtual void SetNodeValueInternal(
       const nsAString& aNodeValue, ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript =

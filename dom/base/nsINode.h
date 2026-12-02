@@ -250,7 +250,7 @@ enum class NodeStyleFlags : uint32_t {
   // This node's sibling(s) and ancestor(s), and/or this node's ancestor's
   // sibling(s) performed a relative selector search to this node.
   RelativeSelectorSearchDirectionAncestorSibling =
-      RelativeSelectorSearchDirectionSibling |
+          RelativeSelectorSearchDirectionSibling |
       RelativeSelectorSearchDirectionAncestor,
 
   /// A child of this node may be using sibling-index() or sibling-count(),
@@ -263,14 +263,14 @@ enum class NodeStyleFlags : uint32_t {
 
   /// Set of selector flags that may trigger a restyle on DOM append, with
   /// restyle on siblings or a single parent (And perhaps their subtrees).
-  AllSimpleRestyleFlagsForAppend =
-      HasEmptySelector | HasSlowSelector | HasEdgeChildSelector |
-      HasSlowSelectorNthAll | MayHaveTreeCountingFunction,
+  AllSimpleRestyleFlagsForAppend = HasEmptySelector | HasSlowSelector |
+      HasEdgeChildSelector | HasSlowSelectorNthAll |
+      MayHaveTreeCountingFunction,
 
   /// Set of selector flags that may trigger a restyle as a result of any
   /// DOM mutation.
-  AllSimpleRestyleFlags =
-      AllSimpleRestyleFlagsForAppend | HasSlowSelectorLaterSiblings,
+  AllSimpleRestyleFlags = AllSimpleRestyleFlagsForAppend |
+      HasSlowSelectorLaterSiblings,
 
   // Whether the element has been snapshotted due to attribute or state changes
   // by the Servo restyle manager.
@@ -2445,15 +2445,31 @@ class nsINode : public mozilla::dom::EventTarget {
   void GetTextContent(nsAString& aTextContent, mozilla::OOMReporter& aError) {
     GetTextContentInternal(aTextContent, aError);
   }
+  // A byte string in aTextContent is Latin1.
   MOZ_CAN_RUN_SCRIPT virtual void SetTextContent(
-      const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+      const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
       mozilla::ErrorResult& aError) {
     SetTextContentInternal(aTextContent, aSubjectPrincipal, aError);
+  }
+  MOZ_CAN_RUN_SCRIPT void SetTextContent(const nsAString& aTextContent,
+                                         nsIPrincipal* aSubjectPrincipal,
+                                         mozilla::ErrorResult& aError) {
+    const nsAMaybeWideString& textContent = aTextContent;
+    SetTextContent(textContent, aSubjectPrincipal, aError);
   }
   void SetTextContent(const nsAString& aTextContent,
                       mozilla::ErrorResult& aError) {
     SetTextContentInternal(aTextContent, nullptr, aError);
   }
+
+  // For the bindings, which don't inflate Latin1 JS strings to UTF-16.
+  void GetTextContent(nsMaybeWideAutoString& aTextContent,
+                      mozilla::OOMReporter& aError);
+  void GetNodeValue(nsMaybeWideAutoString& aNodeValue) {
+    GetNodeValueInternal(aNodeValue);
+  }
+  MOZ_CAN_RUN_SCRIPT void SetNodeValue(const nsAMaybeWideString& aNodeValue,
+                                       mozilla::ErrorResult& aError);
 
   mozilla::dom::Element* QuerySelector(const nsACString& aSelector,
                                        mozilla::ErrorResult& aResult);
@@ -3031,12 +3047,11 @@ class nsINode : public mozilla::dom::EventTarget {
   bool HasChildNodes() const { return HasChildren(); }
 
   uint16_t CompareDocumentPosition(const nsINode& aOther) const;
-  void GetNodeValue(nsAString& aNodeValue) { GetNodeValueInternal(aNodeValue); }
   MOZ_CAN_RUN_SCRIPT virtual void SetNodeValue(const nsAString& aNodeValue,
                                                mozilla::ErrorResult& aError) {
     SetNodeValueInternal(aNodeValue, aError);
   }
-  virtual void GetNodeValueInternal(nsAString& aNodeValue);
+  virtual void GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue);
   virtual void SetNodeValueInternal(
       const nsAString& aNodeValue, mozilla::ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript =
@@ -3264,8 +3279,9 @@ class nsINode : public mozilla::dom::EventTarget {
 
   virtual void GetTextContentInternal(nsAString& aTextContent,
                                       mozilla::OOMReporter& aError);
+  // A byte string in aTextContent is Latin1.
   virtual void SetTextContentInternal(
-      const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+      const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
       mozilla::ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript =
           MutationEffectOnScript::DropTrustWorthiness) {}

@@ -54,6 +54,7 @@
 #include "nsIWeakReferenceUtils.h"
 #include "nsLiteralString.h"
 #include "nsMargin.h"
+#include "nsMaybeWideString.h"
 #include "nsPIDOMWindow.h"
 #include "nsRFPService.h"
 #include "nsStringFwd.h"
@@ -209,6 +210,7 @@ struct SynthesizeMouseEventOptions;
 struct SynthesizeTouchEventData;
 struct SynthesizeTouchEventOptions;
 class TrustedHTMLOrString;
+class TrustedHTMLOrMaybeLatin1String;
 class WritableStream;
 class VoidFunction;
 class WindowContext;
@@ -2054,7 +2056,7 @@ class nsContentUtils {
    */
   static already_AddRefed<mozilla::dom::DocumentFragment>
   CreateContextualFragment(
-      nsINode* aContextNode, const nsAString& aFragment,
+      nsINode* aContextNode, const nsAMaybeWideString& aFragment,
       bool aPreventScriptExecution,
       mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
           aCustomElementRegistry,
@@ -2088,13 +2090,26 @@ class nsContentUtils {
       mozilla::ErrorResult& aError);
 
   /**
+   * Like the above but doesn't inflate a Latin1 string to UTF-16 unless a
+   * Trusted Types default policy needs to run.
+   */
+  MOZ_CAN_RUN_SCRIPT
+  static const nsAMaybeWideString* GetCompliantHTMLForInsertion(
+      const mozilla::dom::TrustedHTMLOrMaybeLatin1String& aSource,
+      const nsAString& aSink, const nsINode& aNode,
+      nsIPrincipal* aSubjectPrincipal,
+      mozilla::Maybe<nsAutoString>& aResultHolder,
+      mozilla::ErrorResult& aError);
+
+  /**
    * Shared implementation of the unsafe HTML insertion methods, taking the
-   * markup that GetCompliantHTMLForInsertion() returned.
+   * markup that GetCompliantHTMLForInsertion() returned. A byte string in
+   * aHTML is Latin1.
    */
   MOZ_CAN_RUN_SCRIPT
   static void SetHTMLUnsafe(
       mozilla::dom::FragmentOrElement* aTarget, Element* aContext,
-      const nsAString& aHTML,
+      const nsAMaybeWideString& aHTML,
       const mozilla::dom::SetHTMLUnsafeOptions& aOptions,
       mozilla::ErrorResult& aError,
       HTMLInsertMode aInsertMode = HTMLInsertMode::ReplaceAll,
@@ -2195,7 +2210,7 @@ class nsContentUtils {
    *         long and NS_OK otherwise.
    */
   static nsresult ParseFragmentHTML(
-      const nsAString& aSourceBuffer, nsIContent* aTargetNode,
+      const nsAMaybeWideString& aSourceBuffer, nsIContent* aTargetNode,
       nsAtom* aContextLocalName, int32_t aContextNamespace,
       FragmentParseFlags aParseFlags, int32_t aFlags,
       mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
@@ -2251,7 +2266,7 @@ class nsContentUtils {
    *         long and NS_OK otherwise.
    */
   static nsresult ParseDocumentHTML(
-      const nsAString& aSourceBuffer, Document* aTargetDocument,
+      const nsAMaybeWideString& aSourceBuffer, Document* aTargetDocument,
       bool aScriptingEnabledForNoscriptParsing,
       mozilla::dom::Sanitizer* aSanitizer = nullptr,
       SanitizerMode aSanitizerMode = SanitizerMode::Unsafe);
@@ -2309,6 +2324,15 @@ class nsContentUtils {
    */
   MOZ_CAN_RUN_SCRIPT_BOUNDARY static nsresult SetNodeTextContent(
       nsIContent* aContent, const nsAString& aValue, bool aTryReuse,
+      MutationEffectOnScript aMutationEffectOnScript =
+          MutationEffectOnScript::DropTrustWorthiness);
+
+  /**
+   * Like SetNodeTextContent() but aValue is Latin1, i.e. each byte is a code
+   * point in the range U+0000 to U+00FF.
+   */
+  MOZ_CAN_RUN_SCRIPT_BOUNDARY static nsresult SetNodeTextContentLatin1(
+      nsIContent* aContent, const nsACString& aValue, bool aTryReuse,
       MutationEffectOnScript aMutationEffectOnScript =
           MutationEffectOnScript::DropTrustWorthiness);
 

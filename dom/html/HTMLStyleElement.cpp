@@ -155,16 +155,15 @@ void HTMLStyleElement::GetInnerHTML(nsAString& aInnerHTML,
   }
 }
 
-void HTMLStyleElement::SetInnerHTMLTrusted(const nsAString& aInnerHTML,
+void HTMLStyleElement::SetInnerHTMLTrusted(const nsAMaybeWideString& aInnerHTML,
                                            nsIPrincipal* aSubjectPrincipal,
                                            ErrorResult& aError) {
   SetTextContentInternal(aInnerHTML, aSubjectPrincipal, aError);
 }
 
-void HTMLStyleElement::SetTextContentInternal(const nsAString& aTextContent,
-                                              nsIPrincipal* aScriptedPrincipal,
-                                              ErrorResult& aError,
-                                              MutationEffectOnScript) {
+void HTMLStyleElement::SetTextContentInternal(
+    const nsAMaybeWideString& aTextContent, nsIPrincipal* aScriptedPrincipal,
+    ErrorResult& aError, MutationEffectOnScript) {
   // Per spec, if we're setting text content to an empty string and don't
   // already have any children, we should not trigger any mutation observers, or
   // re-parse the stylesheet.
@@ -179,7 +178,13 @@ void HTMLStyleElement::SetTextContentInternal(const nsAString& aTextContent,
   const bool updatesWereEnabled = mUpdatesEnabled;
   DisableUpdates();
 
-  aError = nsContentUtils::SetNodeTextContent(this, aTextContent, true);
+  if (aTextContent.IsWide()) {
+    aError =
+        nsContentUtils::SetNodeTextContent(this, aTextContent.AsWide(), true);
+  } else {
+    aError = nsContentUtils::SetNodeTextContentLatin1(
+        this, aTextContent.AsByte(), true);
+  }
   if (updatesWereEnabled) {
     mTriggeringPrincipal = aScriptedPrincipal;
     (void)EnableUpdatesAndUpdateStyleSheet(nullptr);

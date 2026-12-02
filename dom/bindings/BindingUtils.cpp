@@ -2634,7 +2634,8 @@ bool ConvertJSValueToString(JSContext* cx, JS::Handle<JS::Value> v,
   if (JS::LinearStringHasLatin1Chars(linear)) {
     result.ResetToByte();
     auto& dest = result.AsByte();
-    if (XPCStringConvert::MaybeAssignLatin1StringChars(s, len, dest)) {
+    if (XPCStringConvert::MaybeAssignLatin1StringChars(
+            JS_FORGET_STRING_LINEARNESS(linear), len, dest)) {
       return true;
     }
     if (MOZ_UNLIKELY(!dest.SetLength(len, fallible))) {
@@ -2647,7 +2648,8 @@ bool ConvertJSValueToString(JSContext* cx, JS::Handle<JS::Value> v,
 
   result.ResetToWide();
   auto& dest = result.AsWide();
-  if (XPCStringConvert::MaybeAssignUCStringChars(s, len, dest)) {
+  if (XPCStringConvert::MaybeAssignUCStringChars(
+          JS_FORGET_STRING_LINEARNESS(linear), len, dest)) {
     return true;
   }
   if (MOZ_UNLIKELY(!dest.SetLength(len, fallible))) {

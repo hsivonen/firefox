@@ -963,7 +963,7 @@ void ShadowRoot::PrependHTML(const nsAString& aHTML,
 }
 
 /* https://html.spec.whatwg.org/#dom-shadowroot-sethtmlunsafe */
-void ShadowRoot::SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
+void ShadowRoot::SetHTMLUnsafe(const TrustedHTMLOrMaybeLatin1String& aHTML,
                                const SetHTMLUnsafeOptions& aOptions,
                                nsIPrincipal* aSubjectPrincipal,
                                ErrorResult& aError) {
@@ -971,7 +971,7 @@ void ShadowRoot::SetHTMLUnsafe(const TrustedHTMLOrString& aHTML,
   // exemption is keyed off the shadow root, not its host.
   RefPtr<Element> host = GetHost();
   Maybe<nsAutoString> compliantStringHolder;
-  const nsAString* html = nsContentUtils::GetCompliantHTMLForInsertion(
+  const nsAMaybeWideString* html = nsContentUtils::GetCompliantHTMLForInsertion(
       aHTML, u"ShadowRoot setHTMLUnsafe"_ns, *host, aSubjectPrincipal,
       compliantStringHolder, aError);
   if (aError.Failed()) {
@@ -1024,19 +1024,20 @@ already_AddRefed<WritableStream> ShadowRoot::StreamAppendHTMLUnsafe(
 }
 
 void ShadowRoot::GetInnerHTML(
-    OwningTrustedHTMLOrNullIsEmptyString& aInnerHTML) {
-  DocumentFragment::GetInnerHTML(aInnerHTML.SetAsNullIsEmptyString());
+    OwningTrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML) {
+  DocumentFragment::GetInnerHTML(
+      aInnerHTML.SetAsMaybeLatin1NullIsEmptyString());
 }
 
 MOZ_CAN_RUN_SCRIPT void ShadowRoot::SetInnerHTML(
-    const TrustedHTMLOrNullIsEmptyString& aInnerHTML,
+    const TrustedHTMLOrMaybeLatin1NullIsEmptyString& aInnerHTML,
     nsIPrincipal* aSubjectPrincipal, ErrorResult& aError) {
   constexpr nsLiteralString sink = u"ShadowRoot innerHTML"_ns;
   // Bug 2072122: Trusted Types readiness experiment only, to be removed.
   OwnerDoc()->RecordTrustedTypesHTMLSink(aInnerHTML.IsTrustedHTML());
 
   Maybe<nsAutoString> compliantStringHolder;
-  const nsAString* compliantString =
+  const nsAMaybeWideString* compliantString =
       TrustedTypeUtils::GetTrustedTypesCompliantString(
           aInnerHTML, sink, kTrustedTypesOnlySinkGroup, *this,
           aSubjectPrincipal, compliantStringHolder, aError);

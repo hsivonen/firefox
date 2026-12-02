@@ -516,6 +516,8 @@ skip-if = [
   "http3",
 ]
 
+["test_isEqualNode_mixed_text_storage.html"]
+
 ["test_link_prefetch.html"]
 skip-if = [
   "http2",
@@ -579,6 +581,9 @@ skip-if = [
 ["test_nested_event_loop_spin_and_idle_tasks.html"]
 
 ["test_node_selected_flag_after_splitText.html"]
+
+["test_nodeValue_createTextNode_latin1.html"]
+support-files = ["file_nodeValue_xml_stylesheet.xhtml"]
 
 ["test_nodelist_holes.html"]
 

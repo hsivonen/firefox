@@ -166,12 +166,17 @@ void HTMLScriptElement::GetInnerHTML(nsAString& aInnerHTML,
   }
 }
 
-void HTMLScriptElement::SetInnerHTMLTrusted(const nsAString& aInnerHTML,
-                                            nsIPrincipal* aSubjectPrincipal,
-                                            ErrorResult& aError) {
+void HTMLScriptElement::SetInnerHTMLTrusted(
+    const nsAMaybeWideString& aInnerHTML, nsIPrincipal* aSubjectPrincipal,
+    ErrorResult& aError) {
   // aInnerHTML is trusted HTML, but not trusted script so we must not preserve
   // trustworthiness.
-  aError = nsContentUtils::SetNodeTextContent(this, aInnerHTML, true);
+  if (aInnerHTML.IsByte()) {
+    aError = nsContentUtils::SetNodeTextContentLatin1(this, aInnerHTML.AsByte(),
+                                                      true);
+    return;
+  }
+  aError = nsContentUtils::SetNodeTextContent(this, aInnerHTML.AsWide(), true);
 }
 
 void HTMLScriptElement::GetText(nsAString& aValue, ErrorResult& aRv) const {

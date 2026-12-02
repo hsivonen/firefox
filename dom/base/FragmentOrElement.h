@@ -20,6 +20,7 @@
 #include "nsCycleCollectionParticipant.h"  // NS_DECL_CYCLE_*
 #include "nsIContent.h"                    // base class
 #include "nsIWeakReferenceUtils.h"
+#include "nsMaybeWideString.h"
 #include "nsTHashSet.h"
 
 class ContentUnbinder;
@@ -77,10 +78,16 @@ class FragmentOrElement : public nsIContent {
   virtual void GetTextContentInternal(nsAString& aTextContent,
                                       mozilla::OOMReporter& aError) override;
   virtual void SetTextContentInternal(
-      const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+      const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
       mozilla::ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript) override;
 
+ private:
+  // Whether setting the text content to a non-empty string may reuse the sole
+  // text child.
+  bool MayReuseTextChildForTextContent();
+
+ public:
   // nsIContent interface methods
   const CharacterDataBuffer* GetCharacterDataBuffer() const override;
   uint32_t TextLength() const override;
@@ -392,7 +399,8 @@ class FragmentOrElement : public nsIContent {
 
  protected:
   void GetMarkup(bool aIncludeSelf, nsAString& aMarkup);
-  void SetInnerHTMLInternal(const nsAString& aInnerHTML, ErrorResult& aError);
+  void SetInnerHTMLInternal(const nsAMaybeWideString& aInnerHTML,
+                            ErrorResult& aError);
 
   // Override from nsINode
   nsIContent::nsContentSlots* CreateSlots() override;

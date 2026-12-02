@@ -9,6 +9,7 @@
 
 #include "mozilla/Attributes.h"
 #include "mozilla/TimeStamp.h"
+#include "nsMaybeWideString.h"
 #include "nsStringFwd.h"
 
 class nsIContent;
@@ -39,7 +40,7 @@ class nsHtml5FragmentFastPath final {
    * supported. Otherwise returns true, and sets aError to the error, if any,
    * that stopped building the nodes, like the full parser does.
    */
-  static bool TryParse(const nsAString& aSource, nsIContent* aTarget,
+  static bool TryParse(const nsAMaybeWideString& aSource, nsIContent* aTarget,
                        mozilla::dom::Element* aContext,
                        mozilla::ErrorResult& aError);
 
@@ -51,7 +52,7 @@ class nsHtml5FragmentFastPath final {
    * aDocument if aSource isn't supported, and otherwise behaves like
    * TryParse().
    */
-  static bool TryParseDocument(const nsAString& aSource,
+  static bool TryParseDocument(const nsAMaybeWideString& aSource,
                                mozilla::dom::Document* aDocument,
                                mozilla::ErrorResult& aError);
 
@@ -61,6 +62,13 @@ class nsHtml5FragmentFastPath final {
    */
   static uint32_t SuccessCount();
 
+ private:
+  template <typename CharT>
+  static bool TryParseDocument(const CharT* aStart, const CharT* aEnd,
+                               mozilla::dom::Document* aDocument,
+                               mozilla::ErrorResult& aError);
+
+ public:
   /**
    * Measures for telemetry how long innerHTML or DOMParser takes to parse its
    * input, with or without the fast path, for a random sample of the calls

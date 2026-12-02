@@ -12,9 +12,11 @@
 
 #include "CharacterDataBuffer.h"
 #include "nsCycleCollectionParticipant.h"
+#include "nsDOMString.h"
 #include "nsError.h"
 #include "nsIContent.h"
 #include "nsIMutationObserver.h"
+#include "nsMaybeWideString.h"
 
 namespace mozilla::dom {
 class Element;
@@ -95,17 +97,22 @@ class CharacterData : public nsIContent {
 
   NS_IMPL_FROMNODE_HELPER(CharacterData, IsCharacterData())
 
-  void GetNodeValueInternal(nsAString& aNodeValue) override;
+  void GetNodeValueInternal(nsMaybeWideAutoString& aNodeValue) override;
   void SetNodeValueInternal(
       const nsAString& aNodeValue, ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript) override;
 
   void GetTextContentInternal(nsAString& aTextContent, OOMReporter&) final {
-    GetNodeValue(aTextContent);
+    // DocumentType inherits from this class but isn't character data.
+    if (IsCharacterData()) {
+      GetData(aTextContent);
+    } else {
+      SetDOMStringToNull(aTextContent);
+    }
   }
 
   void SetTextContentInternal(
-      const nsAString& aTextContent, nsIPrincipal* aSubjectPrincipal,
+      const nsAMaybeWideString& aTextContent, nsIPrincipal* aSubjectPrincipal,
       ErrorResult& aError,
       MutationEffectOnScript aMutationEffectOnScript) final;
 
@@ -124,22 +131,41 @@ class CharacterData : public nsIContent {
 
   /**
    * Set the text to the given value. If aNotify is true then
-   * the document is notified of the content change.
+   * the document is notified of the content change. If aForce2b is true,
+   * the text is stored as UTF-16 without checking whether it could be stored
+   * as Latin1; callers that have already found the text not to be Latin1 can
+   * pass true.
    */
-  nsresult SetText(const char16_t* aBuffer, uint32_t aLength, bool aNotify);
+  nsresult SetText(const char16_t* aBuffer, uint32_t aLength, bool aNotify,
+                   bool aForce2b = false);
   /**
-   * Append the given value to the current text. If aNotify is true then
-   * the document is notified of the content change.
+   * Like the above, but shares the StringBuffer of aStr, if it has one, when
+   * the text is stored as UTF-16.
    */
-  nsresult SetText(const nsAString& aStr, bool aNotify) {
-    return SetText(aStr.BeginReading(), aStr.Length(), aNotify);
-  }
+  nsresult SetText(const nsAString& aStr, bool aNotify, bool aForce2b = false);
 
   /**
    * Append the given value to the current text. If aNotify is true then
    * the document is notified of the content change.
    */
   nsresult AppendText(const char16_t* aBuffer, uint32_t aLength, bool aNotify);
+
+  /**
+   * Like the SetText() and AppendText() overloads above but for Latin1 text,
+   * i.e. each byte is a code point in the range U+0000 to U+00FF.
+   */
+  nsresult SetText(const unsigned char* aBuffer, uint32_t aLength,
+                   bool aNotify);
+  nsresult AppendText(const unsigned char* aBuffer, uint32_t aLength,
+                      bool aNotify);
+
+  /**
+   * Sets the text to aLatin1, in which each byte is a code point in the range
+   * U+0000 to U+00FF, sharing its StringBuffer if it has one.
+   */
+  nsresult SetTextFromLatin1(const nsACString& aLatin1, bool aNotify,
+                             MutationEffectOnScript aMutationEffectOnScript =
+                                 MutationEffectOnScript::KeepTrustWorthiness);
 
   bool TextIsOnlyWhitespace() final;
   bool ThreadSafeTextIsOnlyWhitespace() const final;
@@ -188,10 +214,12 @@ class CharacterData : public nsIContent {
 
   // WebIDL API
   void GetData(nsAString& aData) const;
-  void SetData(const nsAString& aData, ErrorResult& rv) {
+  // Shares the StringBuffer of the data, if it's in one, with aData.
+  void GetData(nsMaybeWideAutoString& aData) const;
+  void SetData(const nsAMaybeWideString& aData, ErrorResult& rv) {
     SetDataInternal(aData, MutationEffectOnScript::DropTrustWorthiness, rv);
   }
-  virtual void SetDataInternal(const nsAString& aData,
+  virtual void SetDataInternal(const nsAMaybeWideString& aData,
                                MutationEffectOnScript aMutationEffectOnScript,
                                ErrorResult& rv);
   // nsINode::Length() returns the right thing for our length attribute
@@ -253,7 +281,40 @@ class CharacterData : public nsIContent {
       MutationEffectOnScript aMutationEffectOnScript =
           MutationEffectOnScript::DropTrustWorthiness,
       CharacterDataChangeInfo::Details* aDetails = nullptr,
-      bool aPiAttributesAlreadyUpdated = false);
+      bool aPiAttributesAlreadyUpdated = false) {
+    return SetTextInternalImpl(aOffset, aCount, aBuffer, aLength, aNotify,
+                               aMutationEffectOnScript, aDetails,
+                               aPiAttributesAlreadyUpdated);
+  }
+
+  // Like SetTextInternal(), but aSharedBuffer, if non-null, is a StringBuffer
+  // whose data aBuffer is and that may be shared instead of copying aBuffer
+  // if the text is stored as UTF-16. aForce2b is as for SetText().
+  nsresult SetTextInternalUTF16(uint32_t aOffset, uint32_t aCount,
+                                const char16_t* aBuffer, uint32_t aLength,
+                                bool aNotify,
+                                MutationEffectOnScript aMutationEffectOnScript,
+                                StringBuffer* aSharedBuffer,
+                                bool aForce2b = false);
+
+  // Like SetTextInternal() for Latin1 data. aSharedBuffer, if non-null, is a
+  // StringBuffer whose data aBuffer is and that may be shared instead of
+  // copying aBuffer.
+  nsresult SetTextInternalLatin1(uint32_t aOffset, uint32_t aCount,
+                                 const unsigned char* aBuffer, uint32_t aLength,
+                                 bool aNotify,
+                                 MutationEffectOnScript aMutationEffectOnScript,
+                                 StringBuffer* aSharedBuffer = nullptr);
+
+  template <typename Char>
+  nsresult SetTextInternalImpl(uint32_t aOffset, uint32_t aCount,
+                               const Char* aBuffer, uint32_t aLength,
+                               bool aNotify,
+                               MutationEffectOnScript aMutationEffectOnScript,
+                               CharacterDataChangeInfo::Details* aDetails,
+                               bool aPiAttributesAlreadyUpdated,
+                               StringBuffer* aSharedBuffer = nullptr,
+                               bool aForce2b = false);
 
   /**
    * Method to clone this node. This needs to be overriden by all derived

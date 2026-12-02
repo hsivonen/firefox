@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsHtml5StringParser.h"
+#include "nsHtml5DependentLatin1Buffer.h"
 #include "nsHtml5DependentUTF16Buffer.h"
 #include "nsHtml5Tokenizer.h"
 #include "nsHtml5TreeBuilder.h"
@@ -32,7 +33,7 @@ nsHtml5StringParser::~nsHtml5StringParser() { ClearCaches(); }
 
 /* https://html.spec.whatwg.org/#html-fragment-parsing-algorithm */
 nsresult nsHtml5StringParser::ParseFragment(
-    const nsAString& aSourceBuffer, nsIContent* aTargetNode,
+    const nsAMaybeWideString& aSourceBuffer, nsIContent* aTargetNode,
     nsAtom* aContextLocalName, int32_t aContextNamespace, bool aQuirks,
     bool aPreventScriptExecution, bool aAllowDeclarativeShadowRoots,
     mozilla::Maybe<RefPtr<mozilla::dom::CustomElementRegistry>>
@@ -97,7 +98,7 @@ nsresult nsHtml5StringParser::ParseFragment(
 }
 
 nsresult nsHtml5StringParser::ParseDocument(
-    const nsAString& aSourceBuffer, Document* aTargetDoc,
+    const nsAMaybeWideString& aSourceBuffer, Document* aTargetDoc,
     bool aScriptingEnabledForNoscriptParsing,
     mozilla::dom::Sanitizer* aSanitizer,
     nsContentUtils::SanitizerMode aSanitizerMode) {
@@ -161,6 +162,7 @@ nsresult nsHtml5StringParser::StartStream(
   mTreeBuilder->setAllowDeclarativeShadowRoots(
       doc->AllowsDeclarativeShadowRoots());
 
+  mTreeBuilder->SetLatin1Input(false);
   mBuilder->Start();
   mTokenizer->start();
   mBuilder->EndDocUpdate();
@@ -257,7 +259,27 @@ void nsHtml5StringParser::TryCache() {
   }
 }
 
-nsresult nsHtml5StringParser::Tokenize(const nsAString& aSourceBuffer,
+template <class Buffer>
+nsresult nsHtml5StringParser::TokenizeBuffer(Buffer& aBuffer) {
+  bool lastWasCR = false;
+  while (aBuffer.hasMore()) {
+    aBuffer.adjust(lastWasCR);
+    lastWasCR = false;
+    if (aBuffer.hasMore()) {
+      if (!mTokenizer->EnsureBufferSpace(aBuffer.getLength())) {
+        return mBuilder->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
+      }
+      lastWasCR = mTokenizer->tokenizeBuffer(&aBuffer);
+      nsresult rv = mBuilder->IsBroken();
+      if (NS_FAILED(rv)) {
+        return rv;
+      }
+    }
+  }
+  return NS_OK;
+}
+
+nsresult nsHtml5StringParser::Tokenize(const nsAMaybeWideString& aSourceBuffer,
                                        Document* aDocument,
                                        bool aScriptingEnabledForNoscriptParsing,
                                        bool aDeclarativeShadowRootsAllowed) {
@@ -274,25 +296,16 @@ nsresult nsHtml5StringParser::Tokenize(const nsAString& aSourceBuffer,
   mTreeBuilder->setScriptingEnabled(aScriptingEnabledForNoscriptParsing);
   mTreeBuilder->setIsSrcdocDocument(aDocument->IsSrcdocDocument());
   mTreeBuilder->setAllowDeclarativeShadowRoots(aDeclarativeShadowRootsAllowed);
+  mTreeBuilder->SetLatin1Input(aSourceBuffer.IsByte());
   mBuilder->Start();
   mTokenizer->start();
-  if (!aSourceBuffer.IsEmpty()) {
-    bool lastWasCR = false;
-    nsHtml5DependentUTF16Buffer buffer(aSourceBuffer);
-    while (buffer.hasMore()) {
-      buffer.adjust(lastWasCR);
-      lastWasCR = false;
-      if (buffer.hasMore()) {
-        if (!mTokenizer->EnsureBufferSpace(buffer.getLength())) {
-          rv = mBuilder->MarkAsBroken(NS_ERROR_OUT_OF_MEMORY);
-          break;
-        }
-        lastWasCR = mTokenizer->tokenizeBuffer(&buffer);
-        if (NS_FAILED(rv = mBuilder->IsBroken())) {
-          break;
-        }
-      }
-    }
+  if (aSourceBuffer.IsByte()) {
+    nsHtml5DependentLatin1Buffer buffer(
+        AsBytes(Span<const char>(aSourceBuffer.AsByte())));
+    rv = TokenizeBuffer(buffer);
+  } else {
+    nsHtml5DependentUTF16Buffer buffer(aSourceBuffer.AsWide());
+    rv = TokenizeBuffer(buffer);
   }
   if (NS_SUCCEEDED(rv)) {
     mTokenizer->eof();

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>isEqualNode() with text stored as Latin1 in one node and as UTF-16 in the other</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<div id="editor" contenteditable></div>
+<script>
+"use strict";
+
+add_task(function test_isEqualNode_mixed_text_storage() {
+  const editor = document.getElementById("editor");
+  for (const s of ["abc", "café", "\u007F\u0080", "ÿ".repeat(40)]) {
+    const name = JSON.stringify(s);
+    // The editor stores the text it inserts as UTF-16 even if it fits in
+    // Latin1.
+    editor.textContent = "";
+    editor.focus();
+    document.execCommand("insertText", false, s);
+    const fromEditor = editor.firstChild;
+    is(fromEditor.nodeType, Node.TEXT_NODE, `Editor made a text node for ${name}`);
+    is(fromEditor.data, s, `Editor text for ${name}`);
+
+    const created = document.createTextNode(s);
+    ok(created.isEqualNode(fromEditor), `created.isEqualNode(fromEditor) for ${name}`);
+    ok(fromEditor.isEqualNode(created), `fromEditor.isEqualNode(created) for ${name}`);
+
+    const different = document.createTextNode(s.slice(0, -1) + "x");
+    ok(!different.isEqualNode(fromEditor), `Different text is not equal for ${name}`);
+    ok(!fromEditor.isEqualNode(different), `Not equal to different text for ${name}`);
+  }
+});
+</script>

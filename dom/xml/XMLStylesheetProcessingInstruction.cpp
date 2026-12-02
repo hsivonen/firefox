@@ -68,8 +68,8 @@ void XMLStylesheetProcessingInstruction::SetNodeValueInternal(
 }
 
 void XMLStylesheetProcessingInstruction::SetDataInternal(
-    const nsAString& aData, MutationEffectOnScript aMutationEffectOnScript,
-    ErrorResult& rv) {
+    const nsAMaybeWideString& aData,
+    MutationEffectOnScript aMutationEffectOnScript, ErrorResult& rv) {
   CharacterData::SetDataInternal(aData, aMutationEffectOnScript, rv);
   if (rv.Failed()) {
     return;

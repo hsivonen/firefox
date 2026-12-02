@@ -39,7 +39,7 @@ class HTMLScriptElement final : public nsGenericHTMLElement,
 
   void GetInnerHTML(nsAString& aInnerHTML, OOMReporter& aError) override;
 
-  void SetInnerHTMLTrusted(const nsAString& aInnerHTML,
+  void SetInnerHTMLTrusted(const nsAMaybeWideString& aInnerHTML,
                            nsIPrincipal* aSubjectPrincipal,
                            mozilla::ErrorResult& aError) override;
 

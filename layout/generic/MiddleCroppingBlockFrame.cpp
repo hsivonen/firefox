@@ -69,7 +69,7 @@ nscoord MiddleCroppingBlockFrame::IntrinsicISize(
     if (mCropped) {
       // Make sure we measure with the uncropped value, if we're currently
       // cropped.
-      mTextNode->GetNodeValue(prevValue);
+      mTextNode->GetData(prevValue);
       UpdateDisplayedValueToUncroppedValue(false);
       restoreOldValue = true;
     }

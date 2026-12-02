@@ -1135,97 +1135,100 @@ JSLinearString* JSRope::flattenInternal(JSRope* root) {
   JSRope* parent = nullptr;
   uint32_t parentFlag = StringFlags::FLATTEN_FINISH_NODE;
 
-first_visit_node: {
-  MOZ_ASSERT_IF(str != root, parent && parentFlag);
-  MOZ_ASSERT(!str->asRope().isBeingFlattened());
-
-  ropeBarrierDuringFlattening<usingBarrier>(str);
-
-  JSString& left = *str->d.s.u2.left;
-#ifdef JS_GC_CONCURRENT_MARKING
-  str->setFlagBitAtomic(parentFlag);
-  js::gc::MemoryReleaseFence(str);
-#else
-  str->setFlagBit(parentFlag);
-#endif
-  setField(&str->d.s.u2.parent, parent);
-  parent = nullptr;
-  parentFlag = 0;
-
-  if (left.isRope()) {
-    /* Return to this node when 'left' done, then goto visit_right_child. */
-    parent = str;
-    parentFlag = StringFlags::FLATTEN_VISIT_RIGHT;
-    str = &left.asRope();
-    goto first_visit_node;
-  }
-  if (!(reuseLeftmostBuffer && pos == wholeChars)) {
-    CopyChars(pos, left.asLinear());
-  }
-  pos += left.length();
-}
-
-visit_right_child: {
-  JSString& right = *str->d.s.u3.right;
-  if (right.isRope()) {
-    /* Return to this node when 'right' done, then goto finish_node. */
-    parent = str;
-    parentFlag = StringFlags::FLATTEN_FINISH_NODE;
-    str = &right.asRope();
-    goto first_visit_node;
-  }
-  CopyChars(pos, right.asLinear());
-  pos += right.length();
-}
-
-finish_node: {
-  if (str == root) {
-    goto finish_root;
-  }
-
-  MOZ_ASSERT(pos >= wholeChars);
-  CharT* chars = pos - str->length();
-  JSRope* strParent = str->d.s.u2.parent;
-  str->setNonInlineChars(chars, /* usesStringBuffer = */ false);
-
-  MOZ_ASSERT(str->asRope().isBeingFlattened());
-  mozilla::DebugOnly<bool> visitRight =
-      str->flags() & StringFlags::FLATTEN_VISIT_RIGHT;
-  bool finishNode = str->flags() & StringFlags::FLATTEN_FINISH_NODE;
-  MOZ_ASSERT(visitRight != finishNode);
-
-  // Change rope into a dependent string. This also clears the flags related to
-  // flattening.
-  CharEncoding encoding = CharEncodingFromType<CharT>();
-  uint32_t flags = StringFlags::dependentStringFlags(encoding);
-  flags |= str->flags() & StringFlags::PRESERVE_ROPE_BITS_ON_REPLACE;
-  str->changeStringType(str->length(), flags);
+first_visit_node:
   {
-    // Will be true on exit.
-    auto* newBase = reinterpret_cast<JSLinearString*>(root);
-    setField(&str->d.s.u3.base, newBase);
-  }
-  newRootFlags |= StringFlags::DEPENDED_ON_BIT;
+    MOZ_ASSERT_IF(str != root, parent && parentFlag);
+    MOZ_ASSERT(!str->asRope().isBeingFlattened());
 
-  // Every interior (rope) node in the rope's tree will be visited during
-  // the traversal and post-barriered here, so earlier additions of
-  // dependent.base -> root pointers are handled by this barrier as well.
-  //
-  // The only time post-barriers need do anything is when the root is in
-  // the nursery. Note that the root was a rope but will be an extensible
-  // string when we return, so it will not point to any strings and need
-  // not be barriered.
-  if (str->isTenured() && !root->isTenured()) {
-    root->storeBuffer()->putWholeCell(str);
+    ropeBarrierDuringFlattening<usingBarrier>(str);
+
+    JSString& left = *str->d.s.u2.left;
+#ifdef JS_GC_CONCURRENT_MARKING
+    str->setFlagBitAtomic(parentFlag);
+    js::gc::MemoryReleaseFence(str);
+#else
+    str->setFlagBit(parentFlag);
+#endif
+    setField(&str->d.s.u2.parent, parent);
+    parent = nullptr;
+    parentFlag = 0;
+
+    if (left.isRope()) {
+      /* Return to this node when 'left' done, then goto visit_right_child. */
+      parent = str;
+      parentFlag = StringFlags::FLATTEN_VISIT_RIGHT;
+      str = &left.asRope();
+      goto first_visit_node;
+    }
+    if (!(reuseLeftmostBuffer && pos == wholeChars)) {
+      CopyChars(pos, left.asLinear());
+    }
+    pos += left.length();
   }
 
-  str = strParent;
-  if (finishNode) {
-    goto finish_node;
+visit_right_child:
+  {
+    JSString& right = *str->d.s.u3.right;
+    if (right.isRope()) {
+      /* Return to this node when 'right' done, then goto finish_node. */
+      parent = str;
+      parentFlag = StringFlags::FLATTEN_FINISH_NODE;
+      str = &right.asRope();
+      goto first_visit_node;
+    }
+    CopyChars(pos, right.asLinear());
+    pos += right.length();
   }
-  MOZ_ASSERT(visitRight);
-  goto visit_right_child;
-}
+
+finish_node:
+  {
+    if (str == root) {
+      goto finish_root;
+    }
+
+    MOZ_ASSERT(pos >= wholeChars);
+    CharT* chars = pos - str->length();
+    JSRope* strParent = str->d.s.u2.parent;
+    str->setNonInlineChars(chars, /* usesStringBuffer = */ false);
+
+    MOZ_ASSERT(str->asRope().isBeingFlattened());
+    mozilla::DebugOnly<bool> visitRight =
+        str->flags() & StringFlags::FLATTEN_VISIT_RIGHT;
+    bool finishNode = str->flags() & StringFlags::FLATTEN_FINISH_NODE;
+    MOZ_ASSERT(visitRight != finishNode);
+
+    // Change rope into a dependent string. This also clears the flags related
+    // to flattening.
+    CharEncoding encoding = CharEncodingFromType<CharT>();
+    uint32_t flags = StringFlags::dependentStringFlags(encoding);
+    flags |= str->flags() & StringFlags::PRESERVE_ROPE_BITS_ON_REPLACE;
+    str->changeStringType(str->length(), flags);
+    {
+      // Will be true on exit.
+      auto* newBase = reinterpret_cast<JSLinearString*>(root);
+      setField(&str->d.s.u3.base, newBase);
+    }
+    newRootFlags |= StringFlags::DEPENDED_ON_BIT;
+
+    // Every interior (rope) node in the rope's tree will be visited during
+    // the traversal and post-barriered here, so earlier additions of
+    // dependent.base -> root pointers are handled by this barrier as well.
+    //
+    // The only time post-barriers need do anything is when the root is in
+    // the nursery. Note that the root was a rope but will be an extensible
+    // string when we return, so it will not point to any strings and need
+    // not be barriered.
+    if (str->isTenured() && !root->isTenured()) {
+      root->storeBuffer()->putWholeCell(str);
+    }
+
+    str = strParent;
+    if (finishNode) {
+      goto finish_node;
+    }
+    MOZ_ASSERT(visitRight);
+    goto visit_right_child;
+  }
 
 finish_root:
   // We traversed all the way back up to the root so we're finished.
