@@ -197,6 +197,14 @@ class nsTStringRepr {
     return aIter = mData + mLength;
   }
 
+  // Allows a wide string to be passed where a const nsAMaybeWideString& is
+  // expected. A byte string needs nsAMaybeWideString::FromByte(), because the
+  // caller has to know what the encoding of the bytes means to the callee.
+  template <typename Q = T, typename EnableIfChar16 = Char16OnlyT<Q>>
+  operator const nsAMaybeWideString&() const MOZ_LIFETIME_BOUND {
+    return *reinterpret_cast<const nsAMaybeWideString*>(this);
+  }
+
   // Accessors.
   template <typename U, typename Dummy>
   struct raw_type {

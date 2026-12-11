@@ -139,6 +139,7 @@ UNIFIED_SOURCES += [
     "testStencil.cpp",
     "testStringBuffers.cpp",
     "testStringBuilder.cpp",
+    "testStringDontDeflate.cpp",
     "testStringIsArrayIndex.cpp",
     "testStructuredClone.cpp",
     "testSymbol.cpp",

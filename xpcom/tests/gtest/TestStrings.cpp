@@ -17,6 +17,7 @@
 #include "nsBidiUtils.h"
 #include "nsCRTGlue.h"
 #include "nsCharSeparatedTokenizer.h"
+#include "nsMaybeWideString.h"
 #include "nsPrintfCString.h"
 #include "nsReadableUtils.h"
 #include "nsString.h"
@@ -2953,5 +2954,95 @@ static_assert(testStringA[0] == 'a');
 static_assert(*testStringA.BeginReading() == 'a');
 static_assert(*testStringA.EndReading() == 0);
 static_assert(testStringA.EndReading() - testStringA.BeginReading() == 1);
+
+TEST_F(Strings, MaybeWideStringMode) {
+  nsMaybeWideAutoString defaulted;
+  EXPECT_TRUE(defaulted.IsByte());
+  EXPECT_TRUE(defaulted.IsEmpty());
+
+  nsMaybeWideAutoString byte(nsMaybeWideAutoString::Mode::ByteMode);
+  EXPECT_TRUE(byte.IsByte());
+  byte.AsByte().AssignLiteral("abc");
+  EXPECT_EQ(byte.Length(), 3u);
+
+  nsMaybeWideAutoString wide(nsMaybeWideAutoString::Mode::WideMode);
+  EXPECT_TRUE(wide.IsWide());
+  EXPECT_TRUE(wide.IsEmpty());
+  wide.AsWide().AssignLiteral(u"\u263A");
+  EXPECT_EQ(wide.Length(), 1u);
+
+  nsMaybeWideString heapWide(nsMaybeWideString::Mode::WideMode);
+  EXPECT_TRUE(heapWide.IsWide());
+}
+
+TEST_F(Strings, MaybeWideStringReset) {
+  nsMaybeWideAutoString str;
+  str.ResetToWide();
+  EXPECT_TRUE(str.IsWide());
+  EXPECT_TRUE(str.IsEmpty());
+  str.AsWide().AssignLiteral(u"abc");
+
+  str.ResetToWide();
+  EXPECT_TRUE(str.IsWide());
+  EXPECT_TRUE(str.IsEmpty());
+  str.AsWide().AssignLiteral(u"abc");
+
+  str.ResetToByte();
+  EXPECT_TRUE(str.IsByte());
+  EXPECT_TRUE(str.IsEmpty());
+  str.AsByte().AssignLiteral("abc");
+
+  str.ResetToByte();
+  EXPECT_TRUE(str.IsByte());
+  EXPECT_TRUE(str.IsEmpty());
+
+  nsMaybeWideString heap;
+  heap.AsByte().Assign("abc"_ns);
+  heap.ResetToWide();
+  EXPECT_TRUE(heap.IsWide());
+  EXPECT_TRUE(heap.IsEmpty());
+}
+
+TEST_F(Strings, MaybeWideStringAbstract) {
+  nsMaybeWideAutoString wide(nsMaybeWideAutoString::Mode::WideMode);
+  wide.AsWide().AssignLiteral(u"abc");
+  const nsAMaybeWideString& abstractWide = wide;
+  EXPECT_TRUE(abstractWide.IsWide());
+  EXPECT_TRUE(abstractWide.AsWide().EqualsLiteral("abc"));
+
+  nsMaybeWideAutoString byte;
+  byte.AsByte().AssignLiteral("def");
+  const nsAMaybeWideString& abstractByte = byte;
+  EXPECT_TRUE(abstractByte.IsByte());
+  EXPECT_TRUE(abstractByte.AsByte().EqualsLiteral("def"));
+
+  auto isWide = [](const nsAMaybeWideString& aString) {
+    return aString.IsWide();
+  };
+
+  nsAutoString utf16(u"ghi"_ns);
+  const nsAMaybeWideString& fromWide = utf16;
+  EXPECT_TRUE(fromWide.IsWide());
+  EXPECT_EQ(&fromWide.AsWide(), static_cast<const nsAString*>(&utf16));
+  EXPECT_TRUE(isWide(utf16));
+  EXPECT_TRUE(isWide(static_cast<const nsAString&>(utf16)));
+
+  const nsLiteralString literal = u"jkl"_ns;
+  const nsAMaybeWideString& fromLiteral = literal;
+  EXPECT_TRUE(fromLiteral.IsWide());
+  EXPECT_TRUE(fromLiteral.IsLiteral());
+  EXPECT_TRUE(isWide(u"jkl"_ns));
+  EXPECT_FALSE(isWide(byte));
+
+  nsCString latin1("mno"_ns);
+  const nsAMaybeWideString& fromByte = nsAMaybeWideString::FromByte(latin1);
+  EXPECT_TRUE(fromByte.IsByte());
+  EXPECT_EQ(&fromByte.AsByte(), static_cast<const nsACString*>(&latin1));
+
+  nsDependentCSubstring dependent(latin1, 1, 1);
+  EXPECT_TRUE(nsAMaybeWideString::FromByte(dependent).IsByte());
+  nsDependentSubstring dependentWide(utf16, 1, 1);
+  EXPECT_TRUE(isWide(dependentWide));
+}
 
 }  // namespace TestStrings

@@ -1323,6 +1323,15 @@ extern JS_PUBLIC_API JSString* JS_NewMaybeExternalUCString(
     const JSExternalStringCallbacks* callbacks, bool* allocatedExternal);
 
 /**
+ * Like JS_NewMaybeExternalUCString, but doesn't check whether the characters
+ * fit in Latin1, so the returned string has two-byte chars unless it is a
+ * static string.
+ */
+extern JS_PUBLIC_API JSString* JS_NewMaybeExternalUCStringDontDeflate(
+    JSContext* cx, const char16_t* chars, size_t length,
+    const JSExternalStringCallbacks* callbacks, bool* allocatedExternal);
+
+/**
  * Similar to JS_NewMaybeExternalStringLatin1.
  *
  * Create an external Latin1 string if the utf8 buffer contains only ASCII

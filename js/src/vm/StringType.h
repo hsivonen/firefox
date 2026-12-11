@@ -1940,6 +1940,12 @@ JSString* NewMaybeExternalString(JSContext* cx, const CharT* s, size_t n,
                                  bool* allocatedExternal,
                                  js::gc::Heap heap = js::gc::Heap::Default);
 
+/* Like NewMaybeExternalString, but doesn't try to deflate to Latin1. */
+JSString* NewMaybeExternalStringDontDeflate(
+    JSContext* cx, const char16_t* s, size_t n,
+    const JSExternalStringCallbacks* callbacks, bool* allocatedExternal,
+    js::gc::Heap heap = js::gc::Heap::Default);
+
 static_assert(sizeof(HashNumber) == 4);
 
 template <AllowGC allowGC>

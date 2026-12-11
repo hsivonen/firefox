@@ -2451,12 +2451,15 @@ static MOZ_ALWAYS_INLINE JSInlineString* NewInlineStringMaybeDeflated(
   return NewInlineStringDeflated<allowGC>(cx, chars, heap);
 }
 
+enum class MaybeDeflate : bool { No, Yes };
+
 namespace js {
 
-template <typename CharT>
-JSString* NewMaybeExternalString(JSContext* cx, const CharT* s, size_t n,
-                                 const JSExternalStringCallbacks* callbacks,
-                                 bool* allocatedExternal, gc::Heap heap) {
+template <MaybeDeflate maybeDeflate, typename CharT>
+static JSString* NewMaybeExternalStringImpl(
+    JSContext* cx, const CharT* s, size_t n,
+    const JSExternalStringCallbacks* callbacks, bool* allocatedExternal,
+    gc::Heap heap) {
   if (JSString* str = TryEmptyOrStaticString(cx, s, n)) {
     *allocatedExternal = false;
     return str;
@@ -2464,19 +2467,21 @@ JSString* NewMaybeExternalString(JSContext* cx, const CharT* s, size_t n,
 
   ExternalStringCache& cache = cx->zone()->externalStringCache();
 
-  if (JSThinInlineString::lengthFits<Latin1Char>(n) &&
-      CanStoreCharsAsLatin1(s, n)) {
-    *allocatedExternal = false;
-    if (JSInlineString* str = cache.lookupInlineLatin1(s, n)) {
+  if constexpr (maybeDeflate == MaybeDeflate::Yes) {
+    if (JSThinInlineString::lengthFits<Latin1Char>(n) &&
+        CanStoreCharsAsLatin1(s, n)) {
+      *allocatedExternal = false;
+      if (JSInlineString* str = cache.lookupInlineLatin1(s, n)) {
+        return str;
+      }
+      JSInlineString* str = NewInlineStringMaybeDeflated<AllowGC::CanGC>(
+          cx, mozilla::Range<const CharT>(s, n), heap);
+      if (!str) {
+        return nullptr;
+      }
+      cache.putInlineLatin1(str);
       return str;
     }
-    JSInlineString* str = NewInlineStringMaybeDeflated<AllowGC::CanGC>(
-        cx, mozilla::Range<const CharT>(s, n), heap);
-    if (!str) {
-      return nullptr;
-    }
-    cache.putInlineLatin1(str);
-    return str;
   }
 
   if (auto* str = cache.lookup(s, n)) {
@@ -2494,6 +2499,22 @@ JSString* NewMaybeExternalString(JSContext* cx, const CharT* s, size_t n,
   return str;
 }
 
+template <typename CharT>
+JSString* NewMaybeExternalString(JSContext* cx, const CharT* s, size_t n,
+                                 const JSExternalStringCallbacks* callbacks,
+                                 bool* allocatedExternal, gc::Heap heap) {
+  return NewMaybeExternalStringImpl<MaybeDeflate::Yes>(cx, s, n, callbacks,
+                                                       allocatedExternal, heap);
+}
+
+JSString* NewMaybeExternalStringDontDeflate(
+    JSContext* cx, const char16_t* s, size_t n,
+    const JSExternalStringCallbacks* callbacks, bool* allocatedExternal,
+    gc::Heap heap) {
+  return NewMaybeExternalStringImpl<MaybeDeflate::No>(cx, s, n, callbacks,
+                                                      allocatedExternal, heap);
+}
+
 template JSString* NewMaybeExternalString(
     JSContext* cx, const JS::Latin1Char* s, size_t n,
     const JSExternalStringCallbacks* callbacks, bool* allocatedExternal,
@@ -2506,7 +2527,8 @@ template JSString* NewMaybeExternalString(
 
 } /* namespace js */
 
-template <typename CharT, typename BufferT>
+template <typename CharT, MaybeDeflate maybeDeflate = MaybeDeflate::Yes,
+          typename BufferT>
 static JSString* NewStringFromBuffer(JSContext* cx, BufferT&& buffer,
                                      size_t length) {
   AssertHeapIsIdle();
@@ -2521,18 +2543,20 @@ static JSString* NewStringFromBuffer(JSContext* cx, BufferT&& buffer,
   ExternalStringCache& cache = cx->zone()->externalStringCache();
 
   // Use the inline-string cache that we also use for external strings.
-  if (JSThinInlineString::lengthFits<Latin1Char>(length) &&
-      CanStoreCharsAsLatin1(s, length)) {
-    if (JSInlineString* str = cache.lookupInlineLatin1(s, length)) {
+  if constexpr (maybeDeflate == MaybeDeflate::Yes) {
+    if (JSThinInlineString::lengthFits<Latin1Char>(length) &&
+        CanStoreCharsAsLatin1(s, length)) {
+      if (JSInlineString* str = cache.lookupInlineLatin1(s, length)) {
+        return str;
+      }
+      JSInlineString* str = NewInlineStringMaybeDeflated<AllowGC::CanGC>(
+          cx, mozilla::Range(s, length), gc::Heap::Default);
+      if (!str) {
+        return nullptr;
+      }
+      cache.putInlineLatin1(str);
       return str;
     }
-    JSInlineString* str = NewInlineStringMaybeDeflated<AllowGC::CanGC>(
-        cx, mozilla::Range(s, length), gc::Heap::Default);
-    if (!str) {
-      return nullptr;
-    }
-    cache.putInlineLatin1(str);
-    return str;
   }
 
   if (auto* str = cache.lookup(s, length)) {
@@ -2575,6 +2599,11 @@ JS_PUBLIC_API JSString* JS::NewStringFromTwoByteBuffer(
 JS_PUBLIC_API JSString* JS::NewStringFromKnownLiveTwoByteBuffer(
     JSContext* cx, mozilla::StringBuffer* buffer, size_t length) {
   return NewStringFromBuffer<char16_t>(cx, buffer, length);
+}
+
+JS_PUBLIC_API JSString* JS::NewStringFromKnownLiveTwoByteBufferDontDeflate(
+    JSContext* cx, mozilla::StringBuffer* buffer, size_t length) {
+  return NewStringFromBuffer<char16_t, MaybeDeflate::No>(cx, buffer, length);
 }
 
 template <typename BufferT>

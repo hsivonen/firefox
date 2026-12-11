@@ -1,0 +1,123 @@
+<!DOCTYPE HTML>
+<html>
+<!--
+https://bugzilla.mozilla.org/show_bug.cgi?id=1837063
+-->
+<head>
+  <meta charset="utf-8">
+  <title>Test for [MaybeLatin1] DOMString</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+  <script type="application/javascript">
+
+  SimpleTest.waitForExplicitFinish();
+
+  function go() {
+    // Need a new global that will pick up our pref.
+    var ifr = document.createElement("iframe");
+    document.body.appendChild(ifr);
+
+    var t = new ifr.contentWindow.TestFunctions();
+
+    const latin1 = "café";
+    const wide = "café☺";
+    const longLatin1 = latin1.repeat(100);
+    const longWide = wide.repeat(100);
+
+    ok(!t.maybeLatin1StringIsWide(""), "Empty string should be a byte string");
+    ok(!t.maybeLatin1StringIsWide("abc"), "ASCII should be a byte string");
+    ok(!t.maybeLatin1StringIsWide(latin1), "Latin1 should be a byte string");
+    ok(t.maybeLatin1StringIsWide(wide), "Non-Latin1 should be a wide string");
+    ok(!t.maybeLatin1StringIsWide(longLatin1),
+       "Long Latin1 should be a byte string");
+    ok(t.maybeLatin1StringIsWide(longWide),
+       "Long non-Latin1 should be a wide string");
+    ok(t.maybeLatin1StringIsWide(longLatin1 + longWide),
+       "Rope with a non-Latin1 part should be a wide string");
+    ok(!t.maybeLatin1StringIsWide(12345), "Number should be a byte string");
+
+    for (const s of ["", "abc", latin1, wide, longLatin1, longWide,
+                     longLatin1 + longWide, longLatin1 + longLatin1]) {
+      is(t.roundTripMaybeLatin1String(s), s,
+         `String of length ${s.length} should round-trip`);
+      is(t.roundTripNullableMaybeLatin1String(s), s,
+         `String of length ${s.length} should round-trip as nullable`);
+      is(t.roundTripMaybeLatin1StringWithDefault(s), s,
+         `String of length ${s.length} should round-trip with default`);
+    }
+
+    is(t.roundTripMaybeLatin1String(12345), "12345", "Number is stringified");
+    is(t.roundTripMaybeLatin1String(null), "null", "null is stringified");
+    is(t.roundTripMaybeLatin1String(undefined), "undefined",
+       "undefined is stringified");
+    is(t.roundTripMaybeLatin1String({ toString() { return wide; } }), wide,
+       "Object is stringified");
+    let threw = false;
+    try {
+      t.roundTripMaybeLatin1String({ toString() { throw new Error("no"); } });
+    } catch (e) {
+      threw = true;
+    }
+    ok(threw, "Exception from toString should propagate");
+
+    is(t.roundTripNullableMaybeLatin1String(null), null,
+       "null should round-trip");
+    is(t.roundTripNullableMaybeLatin1String(undefined), null,
+       "undefined should become null");
+    is(t.roundTripNullableMaybeLatin1String(), null,
+       "Default value should be null");
+    is(t.roundTripMaybeLatin1StringWithDefault(), "abc",
+       "Default value should be used");
+
+    // A substring of a two-byte JS string is two-byte even if its chars fit in
+    // Latin1, and returning a wide string to JS shouldn't deflate it.
+    for (const s of [latin1, longLatin1]) {
+      // join() avoids a rope, whose substring could come from the Latin1 part.
+      const twoByte = ["☺", s].join("").substring(1);
+      ok(t.maybeLatin1StringIsWide(twoByte),
+         `Two-byte Latin1 string of length ${s.length} should be wide`);
+      ok(t.maybeLatin1StringIsWide(t.roundTripMaybeLatin1String(twoByte)),
+         `Two-byte Latin1 string of length ${s.length} should stay two-byte`);
+    }
+    ok(t.maybeLatin1StringIsWide(t.roundTripMaybeLatin1StringWithDefault()),
+       "Wide literal default value should not be deflated");
+
+    ok(!t.maybeLatin1UnionIsWide(5), "Number in union is not a string");
+    ok(!t.maybeLatin1UnionIsWide(latin1),
+       "Latin1 in union should be a byte string");
+    ok(t.maybeLatin1UnionIsWide(wide),
+       "Non-Latin1 in union should be a wide string");
+
+    is(t.getMaybeLatin1StringType("abc"), "inline",
+       "Short Latin1 string should become inline");
+    is(t.getMaybeLatin1StringType(wide), "inline",
+       "Short non-Latin1 string should become inline");
+    is(t.getMaybeLatin1StringType(longLatin1), "stringbuffer",
+       "Long Latin1 string should become a stringbuffer");
+    is(t.getMaybeLatin1StringType(longWide), "stringbuffer",
+       "Long non-Latin1 string should become a stringbuffer");
+    is(t.getMaybeLatin1StringType(t.getMediumLiteralString()), "literal",
+       "Literal string should stay literal");
+    // Short enough to be copied to inline storage if the stringbuffer isn't
+    // shared.
+    is(t.getMaybeLatin1StringType(t.getStringbufferString(wide.repeat(8))),
+       "stringbuffer", "Stringbuffer should be shared");
+
+    SimpleTest.finish();
+  }
+
+  addLoadEvent(function() {
+    SpecialPowers.pushPrefEnv({set: [["dom.expose_test_interfaces", true]]},
+                              go);
+  });
+  </script>
+</head>
+<body>
+<a target="_blank" href="https://bugzilla.mozilla.org/show_bug.cgi?id=1837063">Mozilla Bug 1837063</a>
+<p id="display"></p>
+<div id="content" style="display: none">
+</div>
+<pre id="test">
+</pre>
+</body>
+</html>

@@ -22,6 +22,7 @@
 #include "mozilla/RootedRefPtr.h"
 #include "mozilla/dom/DOMString.h"
 #include "nsCOMPtr.h"
+#include "nsMaybeWideString.h"
 #include "nsString.h"
 #include "nsTArray.h"
 

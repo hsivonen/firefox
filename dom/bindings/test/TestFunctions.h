@@ -10,11 +10,13 @@
 #include "mozilla/dom/BufferSourceBindingFwd.h"
 #include "mozilla/dom/NonRefcountedDOMObject.h"
 #include "mozilla/dom/TestFunctionsBinding.h"
+#include "nsMaybeWideString.h"
 #include "nsString.h"
 #include "nsWrapperCache.h"
 
 namespace mozilla::dom {
 
+class LongOrMaybeLatin1String;
 class MaybeSharedInt8ArrayOrMaybeSharedInt16Array;
 class Promise;
 class PromiseReturner;
@@ -47,6 +49,16 @@ class TestFunctions : public NonRefcountedDOMObject {
   void GetStringbufferString(const nsAString& aInput, nsAString& aRetval);
 
   StringType GetStringType(const nsAString& aString);
+
+  bool MaybeLatin1StringIsWide(const nsAMaybeWideString& aString);
+  bool MaybeLatin1UnionIsWide(const LongOrMaybeLatin1String& aUnion);
+  StringType GetMaybeLatin1StringType(const nsAMaybeWideString& aString);
+  void RoundTripMaybeLatin1String(const nsAMaybeWideString& aString,
+                                  nsMaybeWideAutoString& aRetVal);
+  void RoundTripNullableMaybeLatin1String(const nsAMaybeWideString& aString,
+                                          nsMaybeWideAutoString& aRetVal);
+  void RoundTripMaybeLatin1StringWithDefault(const nsAMaybeWideString& aString,
+                                             nsMaybeWideAutoString& aRetVal);
 
   bool StringbufferMatchesStored(const nsAString& aString);
 

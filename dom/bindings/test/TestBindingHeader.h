@@ -462,6 +462,21 @@ class TestInterface : public nsISupports, public nsWrapperCache {
   void PassVariadicString(const Sequence<nsString>&);
   void ReceiveString(DOMString&);
 
+  // [MaybeLatin1] DOMString types
+  void PassMaybeLatin1String(const nsAMaybeWideString&);
+  void PassNullableMaybeLatin1String(const nsAMaybeWideString&);
+  void PassOptionalMaybeLatin1StringWithDefaultValue(const nsAMaybeWideString&);
+  void PassOptionalNullableMaybeLatin1StringWithDefaultValue(
+      const nsAMaybeWideString&);
+  void PassNullEmptyMaybeLatin1String(const nsAMaybeWideString&);
+  void PassUnionWithMaybeLatin1String(const LongOrMaybeLatin1String&);
+  void ReceiveMaybeLatin1String(nsMaybeWideAutoString&);
+  void ReceiveNullableMaybeLatin1String(nsMaybeWideAutoString&);
+  void GetMaybeLatin1StringAttr(nsMaybeWideAutoString&);
+  void SetMaybeLatin1StringAttr(const nsAMaybeWideString&);
+  void ReceiveUnionWithMaybeLatin1String(OwningLongOrMaybeLatin1String&);
+  void PassMaybeLatin1StringCallback(TestMaybeLatin1StringArguments&);
+
   // ByteString types
   void PassByteString(const nsCString&);
   void PassNullableByteString(const nsCString&);

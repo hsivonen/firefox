@@ -34,6 +34,8 @@ enum StringType {
   "other",        // Anything else.
 };
 
+typedef [MaybeLatin1] DOMString TestMaybeLatin1DOMString;
+
 [Pref="dom.expose_test_interfaces",
  Exposed=Window]
 interface TestFunctions {
@@ -82,6 +84,19 @@ interface TestFunctions {
 
   // Get the type of string that the C++ sees after going through bindings.
   StringType getStringType(DOMString str);
+
+  // Whether the C++ sees a [MaybeLatin1] DOMString as a wide string as opposed
+  // to a byte string.
+  boolean maybeLatin1StringIsWide([MaybeLatin1] DOMString str);
+  boolean maybeLatin1UnionIsWide((long or [MaybeLatin1] DOMString) arg);
+
+  // Like getStringType() for a [MaybeLatin1] DOMString.
+  StringType getMaybeLatin1StringType([MaybeLatin1] DOMString str);
+
+  // Return the argument without changing whether it is a wide string.
+  TestMaybeLatin1DOMString roundTripMaybeLatin1String([MaybeLatin1] DOMString str);
+  TestMaybeLatin1DOMString? roundTripNullableMaybeLatin1String(optional [MaybeLatin1] DOMString? str = null);
+  TestMaybeLatin1DOMString roundTripMaybeLatin1StringWithDefault(optional [MaybeLatin1] DOMString str = "abc");
 
   // Returns true if both the incoming string and the stored (via setStringData())
   // string have stringbuffers and they're the same stringbuffer.

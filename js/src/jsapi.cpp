@@ -1548,6 +1548,15 @@ JS_PUBLIC_API JSString* JS_NewMaybeExternalUCString(
                                 allocatedExternal);
 }
 
+JS_PUBLIC_API JSString* JS_NewMaybeExternalUCStringDontDeflate(
+    JSContext* cx, const char16_t* chars, size_t length,
+    const JSExternalStringCallbacks* callbacks, bool* allocatedExternal) {
+  AssertHeapIsIdle();
+  CHECK_THREAD(cx);
+  return NewMaybeExternalStringDontDeflate(cx, chars, length, callbacks,
+                                           allocatedExternal);
+}
+
 extern JS_PUBLIC_API const JSExternalStringCallbacks*
 JS_GetExternalStringCallbacks(JSString* str) {
   return str->asExternal().callbacks();
@@ -3421,6 +3430,17 @@ JS_PUBLIC_API JSString* JS_NewUCStringCopyN(JSContext* cx, const char16_t* s,
     return cx->names().empty_;
   }
   return NewStringCopyN<CanGC>(cx, s, n);
+}
+
+JS_PUBLIC_API JSString* JS_NewUCStringCopyNDontDeflate(JSContext* cx,
+                                                       const char16_t* s,
+                                                       size_t n) {
+  AssertHeapIsIdle();
+  CHECK_THREAD(cx);
+  if (!n) {
+    return cx->names().empty_;
+  }
+  return NewStringCopyNDontDeflate<CanGC>(cx, s, n);
 }
 
 JS_PUBLIC_API JSString* JS_NewUCStringCopyZ(JSContext* cx, const char16_t* s) {

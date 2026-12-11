@@ -2592,6 +2592,72 @@ void ConstructJSImplementation(const char* aContractId,
   }
 }
 
+bool ConvertJSValueToString(JSContext* cx, JS::Handle<JS::Value> v,
+                            StringificationBehavior nullBehavior,
+                            StringificationBehavior undefinedBehavior,
+                            nsMaybeWideAutoString& result) {
+  JSString* s;
+  if (v.isString()) {
+    s = v.toString();
+  } else {
+    StringificationBehavior behavior;
+    if (v.isNull()) {
+      behavior = nullBehavior;
+    } else if (v.isUndefined()) {
+      behavior = undefinedBehavior;
+    } else {
+      behavior = eStringify;
+    }
+
+    if (behavior != eStringify) {
+      result.ResetToByte();
+      if (behavior == eNull) {
+        result.AsByte().SetIsVoid(true);
+      }
+      return true;
+    }
+
+    s = JS::ToString(cx, v);
+    if (!s) {
+      return false;
+    }
+  }
+
+  JSLinearString* linear = JS_EnsureLinearString(cx, s);
+  if (!linear) {
+    return false;
+  }
+  size_t len = JS::GetLinearStringLength(linear);
+  static_assert(JS::MaxStringLength < (1 << 30),
+                "Shouldn't overflow here or in SetLength");
+
+  if (JS::LinearStringHasLatin1Chars(linear)) {
+    result.ResetToByte();
+    auto& dest = result.AsByte();
+    if (XPCStringConvert::MaybeAssignLatin1StringChars(s, len, dest)) {
+      return true;
+    }
+    if (MOZ_UNLIKELY(!dest.SetLength(len, fallible))) {
+      JS_ReportOutOfMemory(cx);
+      return false;
+    }
+    JS::LossyCopyLinearStringChars(dest.BeginWriting(), linear, len);
+    return true;
+  }
+
+  result.ResetToWide();
+  auto& dest = result.AsWide();
+  if (XPCStringConvert::MaybeAssignUCStringChars(s, len, dest)) {
+    return true;
+  }
+  if (MOZ_UNLIKELY(!dest.SetLength(len, fallible))) {
+    JS_ReportOutOfMemory(cx);
+    return false;
+  }
+  JS::CopyLinearStringChars(dest.BeginWriting(), linear, len);
+  return true;
+}
+
 bool NormalizeUSVString(nsAString& aString) {
   return EnsureUTF16Validity(aString);
 }

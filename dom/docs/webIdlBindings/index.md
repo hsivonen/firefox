@@ -2055,6 +2055,35 @@ class Element {
 };
 ```
 
+### `[MaybeLatin1]`
+
+Applies to the `DOMString` type, so that a JS string with Latin1 storage
+reaches the callee, and a Latin1 string from the callee reaches JS, without
+being inflated to UTF-16. The string is represented by the types in
+`nsMaybeWideString.h`, whose byte state holds Latin1 and whose wide state
+holds UTF-16.
+
+Arguments are passed as `const nsAMaybeWideString&`. The callee checks
+`IsWide()` and then calls `AsWide()` to get a `const nsAString&` or `AsByte()`
+to get a `const nsACString&` whose bytes are Latin1. A null value of a nullable
+type is a void string, so check `IsVoid()` first.
+
+Return values are an `nsMaybeWideAutoString&` out param, which starts out as
+an empty byte string. Call `AssignWide()` or `AssignByte()` on it, or call
+`AsByte().SetIsVoid(true)` to return null for a nullable type.
+
+An optional `[MaybeLatin1] DOMString` argument must have a default value. The
+attribute is not allowed on variadic arguments, on dictionary members, on
+sequence, record or `ObservableArray` members, on the key or value type of
+`maplike`, `setlike`, `iterable` or `async_iterable` declarations, or on
+return values of callbacks and JS-implemented interfaces.
+
+In a union the attribute only takes effect when the union is an argument:
+`GetAsMaybeLatin1String()` then returns a `const nsAMaybeWideString&`. An
+owning union, such as a union return value or the getter of a union-typed
+attribute, stores the member as `nsString`, so the string is always UTF-16
+there.
+
 ## Helper objects
 
 The C++ side of the bindings uses a number of helper objects.

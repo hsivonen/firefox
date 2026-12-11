@@ -23,6 +23,7 @@
 #include "nsCOMPtr.h"
 #include "nsISupports.h"
 #include "nsIURI.h"
+#include "nsMaybeWideString.h"
 #include "nsStringFwd.h"
 #include "nsTArray.h"
 #include "nsWrapperCache.h"
@@ -237,6 +238,18 @@ class XPCStringConvert {
     return true;
   }
 
+  static MOZ_ALWAYS_INLINE bool UCStringBufferToJSValDontDeflate(
+      JSContext* cx, mozilla::StringBuffer* buf, uint32_t length,
+      JS::MutableHandle<JS::Value> rval) {
+    JSString* str =
+        JS::NewStringFromKnownLiveTwoByteBufferDontDeflate(cx, buf, length);
+    if (!str) {
+      return false;
+    }
+    rval.setString(str);
+    return true;
+  }
+
   static MOZ_ALWAYS_INLINE bool Latin1StringBufferToJSVal(
       JSContext* cx, mozilla::StringBuffer* buf, uint32_t length,
       JS::MutableHandle<JS::Value> rval) {
@@ -265,6 +278,19 @@ class XPCStringConvert {
                                           JS::MutableHandle<JS::Value> rval) {
     bool ignored;
     JSString* str = JS_NewMaybeExternalUCString(
+        cx, literal, length, &sLiteralExternalString, &ignored);
+    if (!str) {
+      return false;
+    }
+    rval.setString(str);
+    return true;
+  }
+
+  static inline bool StringLiteralToJSValDontDeflate(
+      JSContext* cx, const char16_t* literal, uint32_t length,
+      JS::MutableHandle<JS::Value> rval) {
+    bool ignored;
+    JSString* str = JS_NewMaybeExternalUCStringDontDeflate(
         cx, literal, length, &sLiteralExternalString, &ignored);
     if (!str) {
       return false;
@@ -507,6 +533,51 @@ bool Base64Decode(JSContext* cx, JS::Handle<JS::Value> val,
     return true;
   }
   return NonVoidStringToJsval(cx, str, rval);
+}
+
+// Like NonVoidStringToJsval, but the resulting JS string has two-byte chars
+// even if the chars would fit in Latin1, unless it is a static string.
+[[nodiscard]] inline bool NonVoidStringToJsvalDontDeflate(
+    JSContext* cx, const nsAString& readable, JS::MutableHandleValue vp) {
+  uint32_t length = readable.Length();
+  if (auto* buf = readable.GetStringBuffer()) {
+    return XPCStringConvert::UCStringBufferToJSValDontDeflate(cx, buf, length,
+                                                              vp);
+  }
+  if (readable.IsLiteral()) {
+    return XPCStringConvert::StringLiteralToJSValDontDeflate(
+        cx, readable.BeginReading(), length, vp);
+  }
+  JSString* str =
+      JS_NewUCStringCopyNDontDeflate(cx, readable.BeginReading(), length);
+  if (!str) {
+    return false;
+  }
+  vp.setString(str);
+  return true;
+}
+
+/**
+ * A byte string in aString is Latin1. A wide string is not checked for whether
+ * it fits in Latin1.
+ */
+[[nodiscard]] inline bool NonVoidStringToJsval(
+    JSContext* cx, const nsAMaybeWideString& aString,
+    JS::MutableHandle<JS::Value> rval) {
+  if (aString.IsWide()) {
+    return NonVoidStringToJsvalDontDeflate(cx, aString.AsWide(), rval);
+  }
+  return NonVoidLatin1StringToJsval(cx, aString.AsByte(), rval);
+}
+
+[[nodiscard]] inline bool StringToJsval(JSContext* cx,
+                                        const nsAMaybeWideString& aString,
+                                        JS::MutableHandle<JS::Value> rval) {
+  if (aString.IsVoid()) {
+    rval.setNull();
+    return true;
+  }
+  return NonVoidStringToJsval(cx, aString, rval);
 }
 
 [[nodiscard]] MOZ_ALWAYS_INLINE bool Latin1StringToJsval(

@@ -20,6 +20,9 @@ class nsTStringRepr;
 using nsStringRepr = nsTStringRepr<char16_t>;
 using nsCStringRepr = nsTStringRepr<char>;
 
+template <typename Wide, typename Byte>
+class nsTMaybeWideString;
+
 }  // namespace detail
 }  // namespace mozilla
 
@@ -90,5 +93,10 @@ using nsPromiseFlatCString = nsTPromiseFlatString<char>;
 using nsCStringComparator = nsTStringComparator<char>;
 using nsLiteralCString = nsTLiteralString<char>;
 using nsCSubstringSplitter = nsTSubstringSplitter<char>;
+
+// Either a wide string or a byte string. See nsMaybeWideString.h.
+
+using nsAMaybeWideString =
+    mozilla::detail::nsTMaybeWideString<nsAString, nsACString>;
 
 #endif /* !defined(nsStringFwd_h) */

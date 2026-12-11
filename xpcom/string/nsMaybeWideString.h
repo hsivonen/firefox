@@ -5,6 +5,11 @@
 #ifndef nsMaybeWideString_h
 #define nsMaybeWideString_h
 
+#include <new>
+#include <type_traits>
+#include <utility>
+
+#include "mozilla/Attributes.h"
 #include "nsString.h"
 
 namespace mozilla::detail {
@@ -30,7 +35,18 @@ class nsTMaybeWideString {
   struct WideTag {};
   struct ByteTag {};
 
+  enum class Mode : bool { ByteMode, WideMode };
+
   nsTMaybeWideString() : mByte() {}
+
+  // Creates an empty string of the kind chosen at run time.
+  explicit nsTMaybeWideString(Mode aMode) {
+    if (aMode == Mode::WideMode) {
+      new (&mWide) WideType();
+    } else {
+      new (&mByte) ByteType();
+    }
+  }
 
   template <typename... Args>
   explicit nsTMaybeWideString(const WideTag&, Args&&... aArgs)
@@ -103,6 +119,50 @@ class nsTMaybeWideString {
     }
   }
 
+  // Makes this an empty wide string regardless of the previous state. This is
+  // cheap when called on an empty byte string, such as a default-constructed
+  // nsTMaybeWideString.
+  void ResetToWide() {
+    if (IsByte()) {
+      mByte.~ByteType();
+      new (&mWide) WideType();
+    } else {
+      mWide.Truncate();
+    }
+  }
+
+  // Makes this an empty byte string regardless of the previous state.
+  void ResetToByte() {
+    if (IsWide()) {
+      mWide.~WideType();
+      new (&mByte) ByteType();
+    } else {
+      mByte.Truncate();
+    }
+  }
+
+  // Views this string as the abstract nsAMaybeWideString, analogously to
+  // viewing an nsAutoString as an nsAString.
+  operator const nsTMaybeWideString<nsAString, nsACString>&() const
+    requires(!std::is_same_v<Wide, nsAString> ||
+             !std::is_same_v<Byte, nsACString>)
+  {
+    return *reinterpret_cast<const nsTMaybeWideString<nsAString, nsACString>*>(
+        this);
+  }
+
+  // Views an existing byte string as an nsAMaybeWideString without copying.
+  // Unlike the conversion from a wide string, which is an implicit conversion
+  // declared in nsTStringRepr, this is explicit, because nsAMaybeWideString
+  // doesn't say what the encoding of a byte string is.
+  static const nsTMaybeWideString& FromByte(
+      const nsACString& aByte MOZ_LIFETIME_BOUND)
+    requires(std::is_same_v<Wide, nsAString> &&
+             std::is_same_v<Byte, nsACString>)
+  {
+    return *reinterpret_cast<const nsTMaybeWideString*>(&aByte);
+  }
+
   // An efficient comparison with known ASCII which can be used in common code.
   bool EqualsASCII(const char* aData, size_type aLen) const {
     return IsWide() ? AsWide().EqualsASCII(aData, aLen)
@@ -153,6 +213,14 @@ class nsTMaybeWideString {
 };
 
 }  // namespace mozilla::detail
+
+// nsAMaybeWideString, which is declared in nsStringFwd.h, is the abstract type
+// for passing a reference to any nsTMaybeWideString as an argument. A wide
+// string converts to it implicitly and a byte string via FromByte(). It is
+// never instantiated.
+static_assert(
+    std::is_same_v<nsAMaybeWideString,
+                   mozilla::detail::nsTMaybeWideString<nsAString, nsACString>>);
 
 using nsMaybeWideString =
     mozilla::detail::nsTMaybeWideString<nsString, nsCString>;

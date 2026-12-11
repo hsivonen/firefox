@@ -2095,6 +2095,13 @@ static inline bool ConvertJSValueToString(
   return ConvertJSValueToString(cx, v, eStringify, eStringify, result);
 }
 
+// For [MaybeLatin1] DOMString. Leaves the string in the byte state with Latin1
+// data if the JS string has Latin1 chars and in the wide state otherwise.
+bool ConvertJSValueToString(JSContext* cx, JS::Handle<JS::Value> v,
+                            StringificationBehavior nullBehavior,
+                            StringificationBehavior undefinedBehavior,
+                            nsMaybeWideAutoString& result);
+
 [[nodiscard]] bool NormalizeUSVString(nsAString&);
 
 template <typename T>

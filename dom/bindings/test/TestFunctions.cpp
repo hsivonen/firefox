@@ -9,6 +9,7 @@
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/TestFunctionsBinding.h"
+#include "mozilla/dom/UnionTypes.h"
 #include "mozilla/dom/WindowBinding.h"
 #include "mozilla/dom/WrapperCachedNonISupportsTestInterface.h"
 #include "nsComponentManagerUtils.h"
@@ -127,7 +128,8 @@ void TestFunctions::GetStringbufferString(const nsAString& aInput,
   aRetval = str;
 }
 
-StringType TestFunctions::GetStringType(const nsAString& aString) {
+template <typename T>
+static StringType StringTypeOf(const T& aString) {
   if (aString.IsLiteral()) {
     return StringType::Literal;
   }
@@ -136,11 +138,50 @@ StringType TestFunctions::GetStringType(const nsAString& aString) {
     return StringType::Stringbuffer;
   }
 
-  if (aString.GetDataFlags() & nsAString::DataFlags::INLINE) {
+  if (aString.GetDataFlags() & T::DataFlags::INLINE) {
     return StringType::Inline;
   }
 
   return StringType::Other;
+}
+
+StringType TestFunctions::GetStringType(const nsAString& aString) {
+  return StringTypeOf(aString);
+}
+
+bool TestFunctions::MaybeLatin1StringIsWide(const nsAMaybeWideString& aString) {
+  return aString.IsWide();
+}
+
+bool TestFunctions::MaybeLatin1UnionIsWide(
+    const LongOrMaybeLatin1String& aUnion) {
+  return aUnion.IsMaybeLatin1String() &&
+         aUnion.GetAsMaybeLatin1String().IsWide();
+}
+
+StringType TestFunctions::GetMaybeLatin1StringType(
+    const nsAMaybeWideString& aString) {
+  return aString.IsWide() ? StringTypeOf(aString.AsWide())
+                          : StringTypeOf(aString.AsByte());
+}
+
+void TestFunctions::RoundTripMaybeLatin1String(
+    const nsAMaybeWideString& aString, nsMaybeWideAutoString& aRetVal) {
+  if (aString.IsWide()) {
+    aRetVal.AssignWide(aString.AsWide());
+  } else {
+    aRetVal.AssignByte(aString.AsByte());
+  }
+}
+
+void TestFunctions::RoundTripNullableMaybeLatin1String(
+    const nsAMaybeWideString& aString, nsMaybeWideAutoString& aRetVal) {
+  RoundTripMaybeLatin1String(aString, aRetVal);
+}
+
+void TestFunctions::RoundTripMaybeLatin1StringWithDefault(
+    const nsAMaybeWideString& aString, nsMaybeWideAutoString& aRetVal) {
+  RoundTripMaybeLatin1String(aString, aRetVal);
 }
 
 bool TestFunctions::StringbufferMatchesStored(const nsAString& aString) {

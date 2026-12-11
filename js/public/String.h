@@ -99,6 +99,15 @@ extern JS_PUBLIC_API JSString* JS_NewUCStringDontDeflate(
 extern JS_PUBLIC_API JSString* JS_NewUCStringCopyN(JSContext* cx,
                                                    const char16_t* s, size_t n);
 
+/**
+ * Like JS_NewUCStringCopyN, but doesn't check whether the characters fit in
+ * Latin1, so the returned string has two-byte chars unless it is a static
+ * string.
+ */
+extern JS_PUBLIC_API JSString* JS_NewUCStringCopyNDontDeflate(JSContext* cx,
+                                                              const char16_t* s,
+                                                              size_t n);
+
 extern JS_PUBLIC_API JSString* JS_NewUCStringCopyZ(JSContext* cx,
                                                    const char16_t* s);
 
@@ -135,6 +144,14 @@ extern JS_PUBLIC_API JSString* NewStringFromTwoByteBuffer(
  * Similar to NewStringFromKnownLiveLatin1Buffer but for char16_t buffers.
  */
 extern JS_PUBLIC_API JSString* NewStringFromKnownLiveTwoByteBuffer(
+    JSContext* cx, mozilla::StringBuffer* buffer, size_t length);
+
+/**
+ * Like NewStringFromKnownLiveTwoByteBuffer, but doesn't check whether the
+ * characters fit in Latin1, so the returned string has two-byte chars unless
+ * it is a static string.
+ */
+extern JS_PUBLIC_API JSString* NewStringFromKnownLiveTwoByteBufferDontDeflate(
     JSContext* cx, mozilla::StringBuffer* buffer, size_t length);
 
 /**

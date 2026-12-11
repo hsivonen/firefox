@@ -150,6 +150,8 @@ skip-if = [
 
 ["test_lookupGetter.html"]
 
+["test_maybeLatin1String.html"]
+
 ["test_namedNoIndexed.html"]
 
 ["test_named_getter_enumerability.html"]
